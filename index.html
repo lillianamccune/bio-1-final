@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bio Final Rap Obby</title>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: full-window 3D obby canvas with a light HUD on top (stage info, lyric ticker, question card); overlays for the stage map, questions and results. Single dark theme by choice. */
+:root{--night:#12082e;--panel:rgba(18,8,46,.9);--card:#22124f;--line:#4a2fa8;--sun:#ffd23f;--leaf:#3ddc84;--pink:#ff4f9a;--sky:#3ad6ff;--ink:#f6f1ff;--dim:#bcb0e6;--display:"Bungee","Arial Black",sans-serif;--body:"Nunito","Segoe UI",system-ui,sans-serif;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--night);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.4}
+h1,h2,h3{font-family:var(--display);font-weight:400;margin:0;line-height:1.15;text-wrap:balance}
+button{font-family:var(--body);cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hud{position:fixed;z-index:2;background:var(--panel);border-radius:14px;padding:8px 14px;border:2px solid var(--line)}
+#info{top:12px;left:12px;max-width:42vw}
+#info b{font-family:var(--display);font-weight:400;color:var(--sun);font-size:1.02rem}
+#info small{display:block;color:var(--dim);font-weight:800}
+#btns{top:12px;right:12px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;background:none;border:0;padding:0;max-width:52vw}
+.pill{border:2px solid var(--sky);background:var(--panel);color:var(--sky);border-radius:999px;padding:6px 12px;font-weight:900;font-size:.84rem}
+.pill:hover{background:var(--sky);color:var(--night)}
+.pill.off{border-color:#6b5fa8;color:#9d92cf}
+#qbox{top:70px;left:50%;transform:translateX(-50%);width:min(700px,92vw);text-align:center;border-color:var(--sun)}
+#qbox h3{font-family:var(--body);font-weight:900;font-size:1.08rem}
+#qbox div{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:6px;font-weight:800;font-size:.92rem}
+#qbox span{background:#321c7a;border-radius:8px;padding:3px 8px}
+#qbox span b{color:var(--sun)}
+#qbox small{display:block;color:var(--dim);font-weight:800;margin-top:4px}
+#toast{top:36%;left:50%;transform:translate(-50%,-50%);width:min(580px,90vw);text-align:center;font-weight:900;font-size:1.08rem;pointer-events:none}
+#toast.good{border-color:var(--leaf)}#toast.bad{border-color:var(--pink)}
+#lyric{bottom:14px;left:50%;transform:translateX(-50%);width:min(760px,94vw);text-align:center;border-color:var(--pink);min-height:74px}
+#lyric .tag{font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;color:var(--pink);font-weight:900}
+#lyric .now{font-weight:900;font-size:1.22rem;color:#8f83c4;transition:none}
+#lyric .now span{transition:color .08s}
+#lyric .now span.on{color:var(--sun)}
+#lyric .nxt{color:#7f74b3;font-weight:800;font-size:.86rem}
+#keys{bottom:14px;left:12px;font-size:.76rem;font-weight:800;color:var(--dim);max-width:200px}
+@media (max-width:1180px){#keys{display:none}}
+.ov{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:rgba(8,3,26,.84);padding:16px;overflow:auto}
+.card{background:var(--card);border:3px solid var(--line);border-radius:22px;padding:22px;width:min(820px,100%);max-height:94%;overflow:auto}
+.btn{border:0;border-radius:14px;padding:11px 20px;font-weight:900;font-size:1.02rem;background:var(--sun);color:#2a1a00;box-shadow:0 5px 0 #b98a00}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 #b98a00}
+.btn.alt{background:#321c7a;color:#fff;box-shadow:0 5px 0 #170b45}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.unit{margin-top:14px}
+.unit h3{font-size:.95rem;color:var(--leaf)}
+.stg{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;margin-top:6px}
+.stg button{text-align:left;background:#321c7a;color:var(--ink);border:2px solid #5b47a8;border-radius:12px;padding:8px 10px;font-weight:800;font-size:.88rem;display:flex;flex-direction:column;gap:2px}
+.stg button:hover{border-color:var(--sun)}
+.stg small{color:var(--dim);font-weight:800;font-size:.74rem}
+.stars{color:var(--sun);letter-spacing:2px}.stars i{color:#5b47a8;font-style:normal}
+.opt{display:flex;gap:6px;align-items:flex-start;width:100%;text-align:left;background:#321c7a;color:var(--ink);border:3px solid #5b47a8;border-radius:14px;padding:10px 12px;font-weight:800;font-size:1rem;margin-top:8px}
+.opt:hover:not(:disabled){border-color:var(--sky)}
+.opt.sel{border-color:var(--sun);background:#45298f}
+.opt.right{background:#0f6b3d;border-color:var(--leaf)}.opt.wrong{background:#7a1238;border-color:var(--pink)}
+kbd{display:inline-block;min-width:1.6em;text-align:center;background:#120830;border-radius:6px;margin-right:6px;color:var(--sun);font-family:var(--body);font-weight:900}
+.why{margin-top:12px;padding:10px 14px;border-radius:12px;background:#120830;border-left:6px solid var(--sky)}
+.tag{font-size:.76rem;font-weight:900;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+.rf{display:inline-block;background:var(--pink);color:#2a0018;border-radius:999px;padding:1px 10px;font-size:.72rem;font-weight:900;margin-left:6px;letter-spacing:0;text-transform:none}
+.ro{display:flex;gap:4px;align-items:flex-start;background:#321c7a;border-radius:10px;padding:8px 10px;margin-top:6px;font-weight:800}
+.qh{font-family:var(--body);font-weight:900;font-size:1.12rem;line-height:1.4;margin-top:6px}
+details.sc{background:#120830;border-radius:12px;padding:8px 12px;margin:6px 0;font-size:.95rem}
+details.sc summary{cursor:pointer;font-weight:900;color:var(--sky)}
+table.dt{border-collapse:collapse;margin:8px auto;font-weight:800;font-size:.92rem}
+table.dt td,table.dt th{border:2px solid #5b47a8;padding:4px 10px;text-align:center;font-variant-numeric:tabular-nums}
+textarea{width:100%;margin:12px 0;border-radius:12px;border:3px solid #5b47a8;background:#120830;color:var(--ink);font:inherit;padding:10px}
+.ly{columns:2;column-gap:24px;font-weight:800}.ly p{margin:0 0 6px;break-inside:avoid}.ly h3{font-size:.85rem;color:var(--pink);margin:8px 0 4px;column-span:all}
+@media (max-width:640px){.ly{columns:1}}
+#fade{position:fixed;inset:0;background:#12082e;z-index:4;opacity:0;pointer-events:none;transition:opacity .25s}
+[hidden]{display:none!important}
+</style>
+<canvas id="c"></canvas>
+<div id="fade"></div>
+<div class="hud" id="info"><b id="sname">Bio Final Rap Obby</b><small id="sstat"></small></div>
+<div class="hud" id="btns"><button class="pill" id="bMus">Beat: on</button><button class="pill" id="bVox">Vocals: on</button><button class="pill" id="bLyr">Lyrics</button><button class="pill" id="bMenu">Stages</button></div>
+<div class="hud" id="qbox" hidden></div>
+<div class="hud" id="toast" hidden></div>
+<div class="hud" id="lyric" hidden></div>
+<div class="hud" id="keys">Move: W A S D · Jump: Space<br>Turn camera: ← → or drag<br>T: re-read question · R: restart verse<br>M: beat · V: vocals</div>
+
+<div class="ov" id="start">
+  <div class="card">
+    <h1 style="color:var(--sun);font-size:clamp(1.5rem,5vw,2.5rem)">Bio Final <span style="color:var(--leaf)">Rap Obby</span></h1>
+    <p style="max-width:66ch;margin:10px 0">Fourteen stages cover the whole first semester: Unit 1 to Unit 4, then your practice final. Every stage has its own beat and a rapped verse to help the facts stick. Jump on the right answers, step only on the right platforms, and answer the gate questions to move on. Turn your sound on.</p>
+    <div class="row"><button class="btn" id="play">Play from Stage 1</button><button class="btn alt" id="cont" hidden>Continue</button><button class="btn alt" id="rev" hidden>Review missed questions</button></div>
+    <div id="stglist"></div>
+    <p class="tag" style="margin:14px 0 0">Controls: W A S D to move · Space to jump · arrow keys or drag to turn the camera</p>
+    <p id="warn" style="color:var(--pink);font-weight:800" hidden></p>
+  </div>
+</div>
+<div class="ov" id="modal" hidden><div class="card" id="mcard"></div></div>
+<div class="ov" id="end" hidden><div class="card" id="ecard"></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* ================= QUESTION BANK =================
+   Plain questions: the correct answer is first in the list (choices are shuffled in play).
+   fixed:1  → choices stay in the order of the practice test, c is the index of the correct one.
+   multi:1  → choose all that apply, c is the list of correct indexes.
+   w:1      → written response, pts are the points a full-credit answer needs.
+   rf:1     → a topic from the Building Blocks test reflection form. */
+const sc=(t,b,open)=>`<details class="sc"${open?' open':''}><summary>${t}</summary>${b}</details>`;
+const SC1=sc('Scenario 1: Coastal wetland restoration','Mateo, an environmental science intern, studies how to restore a damaged salt marsh on the Pacific coast. He wants to know whether planting native cordgrass helps trap sediment and rebuild the marsh faster than leaving mudflats bare. He sets up two identical 20 m by 20 m plots in the same tidal zone. Plot A is planted with 200 cordgrass shoots. Plot B is left as bare mud. Both plots get the same tides, water salinity, sunlight and starting mud depth. After one year he measures the change in sediment height and surveys the organisms living in each plot.');
+const SC2=sc('Scenario 2: Desert kangaroo rats','Banner-tailed kangaroo rats live in hot, dry deserts and can go their whole lives without drinking liquid water. They get water only from the dry seeds they eat and from cellular respiration. Their kidneys make extremely concentrated urine, reabsorbing almost all the water back into the blood. They stay in cool burrows during the day and look for food only at night.');
+const SC3=sc('Scenario 3: Lichens in mountain ecosystems','Lichens grow on bare mountain rock and tree bark. Each lichen is a fungus living in close partnership with photosynthetic green algae (or cyanobacteria). Air pollution, especially sulfur dioxide (SO₂), can damage lichens. When SO₂ dissolves in rain it makes the moisture the lichen absorbs acidic, which breaks down the chlorophyll in the algae.');
+const SO2='<table class="dt"><tr><th>Distance from smokestack</th><th>SO₂ (mg)</th><th>Healthy lichen cover</th></tr><tr><td>1 km</td><td>140</td><td>4%</td></tr><tr><td>5 km</td><td>85</td><td>22%</td></tr><tr><td>15 km</td><td>30</td><td>61%</td></tr><tr><td>30 km</td><td>10</td><td>84%</td></tr></table>';
+const KELP=sc('Free response 1: Keystone predators in a kelp forest','Giant kelp forests off California shelter hundreds of species. Sea urchins graze on kelp. Sea otters eat large numbers of urchins. Fur traders once hunted otters nearly to extinction in some coves. Ecologists compared coves with and without otters for 20 years.<table class="dt"><tr><th></th><th>Urchins per m²</th><th>Kelp cover</th><th>Fish and invertebrate species</th></tr><tr><td>With otters</td><td>2</td><td>85%</td><td>over 40</td></tr><tr><td>Without otters</td><td>48</td><td>5%</td><td>9</td></tr></table>',1);
+const ELO=sc('Free response 2: Elodea cells','Elodea is a freshwater plant whose cells have an internal solute concentration of about 0.9%. A student makes two slides. Slide 1: a leaf in 5.0% salt water. Slide 2: a leaf in 0.1% salt water.',1);
+const DISK=sc('Free response 3: Leaf disk experiment','A student tests how light intensity affects photosynthesis. Ten spinach leaf disks sink in each of four beakers of baking-soda solution (a source of CO₂). As photosynthesis happens, oxygen bubbles form in the disks and they float. Disks floating after 15 minutes:<table class="dt"><tr><th>Beaker</th><th>Distance from lamp</th><th>Light</th><th>Floating disks (of 10)</th></tr><tr><td>1</td><td>10 cm</td><td>Very high</td><td>10</td></tr><tr><td>2</td><td>25 cm</td><td>High</td><td>8</td></tr><tr><td>3</td><td>50 cm</td><td>Low</td><td>3</td></tr><tr><td>4</td><td>Covered in foil</td><td>None</td><td>0</td></tr></table>',1);
+const CRK=sc('Cricket experiment','You place crickets in temperature-controlled chambers at 50, 70 and 90 °F and count chirps in 14 seconds, three trials each, using the same sound recorder. Question: how does temperature affect the rate at which crickets chirp? Averages: 10, 30 and 50 chirps.',1);
+
+const Q={
+/* ---------- Unit 1 ---------- */
+lab_iv:{q:'In the cricket experiment you set the temperature and count the chirps. What is the independent variable?',a:['Temperature','Number of chirps','The sound recorder'],why:'The independent variable is what you change on purpose. The dependent variable (chirps) is what you measure.'},
+lab_inf:{q:'"This cricket is probably male because it is chirping." This statement is…',a:['An inference','A quantitative observation','A qualitative observation'],why:'An inference is an interpretation based on what you observed and already know. It is not directly sensed.'},
+lab_qual:{q:'"The cricket made a sharp, high-pitched chirp." What kind of evidence is this?',a:['Qualitative observation','Quantitative observation','Inference'],why:'Qualitative data describe qualities. Quantitative data are numbers, like 45 chirps.'},
+lab_const:{q:'Which is a constant (controlled variable) in the cricket experiment?',a:['Using the same sound recorder in every trial','The temperature of each chamber','The number of chirps counted'],why:'Constants are kept the same so that only the independent variable differs.'},
+lab_ctrl:{fixed:1,tag:'Unit 1 practice exam #6',c:2,pre:CRK,q:'Does the cricket experiment include a control group?',a:['Yes. The crickets at the lowest temperature are the control because they are compared with the warmer ones','Yes. Each temperature group serves as the control for the others','No. It compares chirp rates across several temperatures, but has no baseline group that is not exposed to the independent variable','No. Control groups are only used when testing medicines or chemicals'],why:'A control group is a baseline that does not get the treatment. Every group here gets a temperature treatment.'},
+lab_theory:{fixed:1,tag:'Unit 1 practice exam #8',c:1,q:'Scientists have a theory that explains why male crickets chirp. What makes this a theory rather than a law?',a:['A theory is an unproven guess, while a law is a proven fact','A theory explains why something happens, while a law describes an observed pattern without explaining why','A theory becomes a law once enough evidence is gathered','Laws apply only to physics, theories only to biology'],why:'Theories explain. Laws describe. One never turns into the other.'},
+lab_metab:{fixed:1,tag:'Unit 1 practice exam #7',c:1,q:'A cricket must eat food and convert it into energy to move and chirp. Which characteristic of life is this?',a:['Homeostasis','Metabolism','Growth and development','Organization'],why:'Metabolism is all the chemical reactions that get and use energy.'},
+lab_evid:{fixed:1,tag:'Unit 1 practice exam #10',c:3,q:'A student argues: "As male chirps increased, female movement toward males also increased, so chirping is a mating signal." How could the evidence be strengthened?',a:['No change needed. Describing the overall pattern is enough','No change needed. Experiments like this do not need measurements with units','No change needed. The evidence already has every detail','Include specific numerical results, such as how often females moved toward the chirping sound'],why:'Strong evidence is specific data with numbers and units.'},
+lab_rq:{fixed:1,tag:'Unit 1 practice exam #9',c:0,q:'For that same argument about female crickets, which is the most appropriate research question?',a:['How does the chirp rate of male crickets affect the movement of female crickets toward the sound?','Why do male crickets chirp?','How does temperature affect the chirp rate of male crickets?','Do female crickets prefer louder sounds over quieter sounds?'],why:'A good research question names the independent variable (chirp rate) and the dependent variable (female movement).'},
+lab_graph:{q:'You have the average chirps at 50, 70 and 90 °F. Which graph best shows how chirp rate changes with temperature?',a:['A line graph: both variables are numbers and it shows the trend','A circle graph: the data are parts of a whole','A bar graph with one bar per cricket color','No graph: averages cannot be graphed'],why:'Line graphs show how one number changes as another changes. Bar graphs compare categories. Circle graphs show parts of a whole.'},
+lab_pie:{q:'Which data set is best shown with a circle graph?',a:['The percent of each type of consumer in a food web (parts of a whole)','Plant height measured every day for a month','Chirp rate at five temperatures','A population size from 1900 to 2000'],why:'Circle graphs show how a whole is divided into parts.'},
+lab_noctrl:{q:'Why is a controlled experiment not always possible, and what can scientists do instead?',a:['It may be impossible or unethical, so they make careful field observations and studies instead','Controlled experiments are never accurate, so scientists guess','Biologists are not allowed to do experiments','It is always possible, so nothing else is needed'],why:'For example, you cannot remove a species from the wild just to test it, so ecologists compare places that already differ.'},
+lab_cer:{w:1,pre:CRK,q:'Write a claim, evidence and reasoning (CER) for: How does temperature affect the rate at which crickets chirp?',pts:['Claim: as temperature increases, the chirp rate increases','Evidence: specific numbers with units, such as an average of 10 chirps at 50 °F and 50 chirps at 90 °F','Reasoning: connects the data to science, for example response to stimuli is a characteristic of life; crickets sense the temperature change and respond by changing their chirp rate']},
+lab_vars:{w:1,q:'Define the independent variable, dependent variable, controlled variables (constants) and control group in an experiment.',pts:['Independent variable: the one factor the scientist changes on purpose','Dependent variable: what is measured in response','Controlled variables (constants): everything kept the same in all groups','Control group: the baseline group that does not get the treatment, used for comparison']},
+/* ---------- Unit 2: biosphere ---------- */
+bio_comm:{q:'All the different populations living together in one area form a…',a:['Community','Population','Biome'],why:'Population: one species. Community: all the species. Ecosystem: the community plus the nonliving environment.'},
+bio_gh:{q:'What do greenhouse gases such as CO₂ and methane do?',a:['Trap heat in the atmosphere','Block all sunlight','Create the ozone layer'],why:'They let sunlight in and trap heat that would escape to space. That is the greenhouse effect.'},
+bio_lat:{q:'Why is it warmer near the equator than near the poles?',a:['Sunlight strikes more directly, so the energy is concentrated','The equator is much closer to the Sun','The oceans are deeper there'],why:'Near the poles the same sunlight arrives at a low angle and spreads over a larger area.'},
+bio_eco:{q:'A community plus its nonliving environment is called…',a:['An ecosystem','A population','An organism','A niche'],why:'Ecosystem = all the living things in a place together with the abiotic factors.'},
+bio_order:{q:'Which lists the levels of organization from smallest to largest?',a:['Organism → population → community → ecosystem → biome → biosphere','Population → organism → ecosystem → community → biosphere → biome','Organism → community → population → biome → ecosystem → biosphere','Biosphere → biome → ecosystem → community → population → organism'],why:'One organism, then all of its species in the area, then all species, then add the nonliving parts, then groups of similar ecosystems, then the whole living planet.'},
+bio_ab:{q:'Which is an abiotic factor affecting a biotic factor?',a:['A drought causes plants to die','A hawk eats a mouse','Bacteria decompose a dead log','Two deer compete for a mate'],why:'Abiotic means nonliving (rain, sunlight, temperature, soil). Biotic means living.'},
+bio_rain:{q:'Moist air rises up a mountain range, cools and drops its rain. What is on the far (leeward) side?',a:['A dry rain shadow, often a desert','A rainforest','A coral reef','The same climate as the wet side'],why:'The air has lost its moisture, and it warms as it sinks, so the far side is dry.'},
+bio_cur:{q:'How do ocean currents and winds influence a region’s climate?',a:['They move heat and moisture, warming or cooling and wetting or drying nearby land','They stop the greenhouse effect','They change the tilt of the Earth','They only affect deep-sea organisms'],why:'Currents carry warm or cold water along coasts. Prevailing winds carry heat and moisture over land.'},
+bio_w:{w:1,q:'What is the greenhouse effect? Why do different latitudes have different climates?',pts:['Greenhouse gases (CO₂, methane, water vapor) trap heat that would otherwise escape to space','This natural effect keeps Earth warm enough for life','Near the equator sunlight strikes directly and is concentrated, so it is warm','Near the poles sunlight strikes at a low angle and spreads over more area, so it is cold','Unequal heating also drives winds and rainfall patterns (wet tropics, dry bands near 30°)']},
+/* ---------- Unit 2: energy ---------- */
+web_chemo:{q:'How do chemosynthetic bacteria get the energy to make food?',a:['From chemicals such as hydrogen sulfide','From sunlight','By eating other organisms'],why:'Chemosynthesis uses chemical energy, for example at deep-sea vents. Photosynthesis uses light energy.'},
+web_ten:{q:'Producers hold 10,000 kcal. About how much energy is available to the tertiary consumers?',a:['10 kcal','100 kcal','1,000 kcal'],why:'Only about 10% moves up each level: 10,000 → 1,000 → 100 → 10.'},
+web_decomp:{q:'Which organisms chemically break down dead matter and return nutrients to the soil?',a:['Decomposers such as bacteria and fungi','Scavengers such as vultures','Herbivores such as deer'],why:'Scavengers eat carcasses. Detritivores chew up dead bits. Decomposers chemically break it down.'},
+web_para:{q:'A tick feeds on a dog’s blood. The tick benefits and the dog is harmed. This is…',a:['Parasitism','Mutualism','Commensalism'],why:'Mutualism: both benefit. Commensalism: one benefits, the other is unaffected. Parasitism: one benefits, the other is harmed.'},
+web_detr:{q:'Which is a detritivore?',a:['An earthworm that eats bits of decaying leaves','A fungus that chemically breaks down a log','A hawk that hunts mice','A grasshopper that eats living grass'],why:'Detritivores eat detritus (small pieces of dead material). Fungi are decomposers.'},
+web_web:{q:'What does a food web show that a food chain does not?',a:['All the interconnected feeding relationships in an ecosystem','Only one path of energy','The climate of the ecosystem','The exact number of each organism'],why:'A chain is a single path. A web links many chains. A pyramid shows the energy or matter at each level.'},
+web_biomass:{q:'A pyramid of biomass shows…',a:['The total amount of living tissue at each trophic level','The number of individual organisms at each level','Only the energy lost as heat','The age of each organism'],why:'A pyramid of numbers counts individuals. Biomass and energy pyramids are more useful because they show how much matter or energy each level holds.'},
+web_niche:{q:'Which describes a niche rather than a habitat?',a:['A heron hunts crabs in shallow water at low tide','A heron lives in a salt marsh','The marsh has muddy soil','The marsh is on the coast'],why:'Habitat is where an organism lives. Niche is how it lives there: what it eats, when, and how it uses resources.'},
+web_excl:{q:'The competitive exclusion principle says that…',a:['No two species can occupy exactly the same niche in the same habitat at the same time','Predators always wipe out their prey','Only one species can live in a habitat','Competition never happens between species'],why:'One species will out-compete the other. Species can coexist by dividing resources (niche partitioning).'},
+web_comm:{q:'Barnacles ride on a whale and reach more food. The whale is neither helped nor harmed. This is…',a:['Commensalism','Mutualism','Parasitism','Predation'],why:'One benefits and the other is unaffected.'},
+web_rel:{q:'What are the three types of community relationships?',a:['Competition, predation and symbiosis','Mutualism, commensalism and parasitism','Producers, consumers and decomposers','Births, deaths and migration'],why:'Symbiosis itself has three types: mutualism, commensalism and parasitism.'},
+web_w10:{w:1,q:'What is the 10% rule? Why is so little energy passed to the next trophic level?',pts:['Only about 10% of the energy at one trophic level is available to the next level','About 90% is used by organisms for life processes (movement, growth, respiration)','That energy is released as heat','So each level supports less energy and biomass than the one below it']},
+web_wchem:{w:1,q:'Compare photosynthesis and chemosynthesis: energy source, reactants and products.',pts:['Both are done by producers (autotrophs) and build carbohydrates from CO₂','Photosynthesis: light energy; CO₂ and water in; sugars and oxygen out (plants, algae, cyanobacteria)','Chemosynthesis: chemical energy from inorganic molecules such as hydrogen sulfide','Chemosynthesis is done by bacteria, for example at dark deep-sea vents']},
+/* ---------- Unit 2: populations ---------- */
+pop_exp:{q:'Under what conditions does a population grow exponentially?',a:['Unlimited resources and no predators or disease','Limited food and space','A high death rate'],why:'With nothing holding it back, the population grows faster and faster: a J-shaped curve.'},
+pop_k:{q:'A limiting nutrient is added to a pond. What happens to the pond’s carrying capacity for algae?',a:['It increases','It decreases','It cannot change'],why:'Carrying capacity depends on limiting factors. More of the limiting resource means the pond can support more algae.'},
+pop_prim:{q:'Lichens colonize bare rock left by a retreating glacier. This is…',a:['Primary succession','Secondary succession','Exponential growth'],why:'Primary succession starts with no soil. Secondary succession starts where soil remains, such as after a fire.'},
+pop_s:{q:'Which graph shape shows logistic growth?',a:['An S-shaped curve that levels off','A J-shaped curve that keeps rising','A straight flat line'],why:'Logistic growth slows and stops at the carrying capacity.'},
+pop_phase:{q:'What are the three phases of logistic growth, in order?',a:['Exponential growth, then growth slows, then growth stops at carrying capacity','Growth stops, then exponential growth, then decline','Slow decline, then fast decline, then extinction','Carrying capacity, then exponential growth, then a crash'],why:'Phase 1 is fast, phase 2 slows as resources become limited, phase 3 levels off.'},
+pop_neg:{q:'Snails increase, so the crabs that eat them increase, so snails then decrease. This stabilizing cycle is…',a:['A negative feedback loop','A positive feedback loop','Exponential growth','Primary succession'],why:'Negative feedback reverses a change and pushes the system back toward balance.'},
+pop_pos:{q:'Which is a positive feedback loop?',a:['Melting ice exposes dark water, which absorbs more heat and melts more ice','Sweating cools you when you are hot','Predators reduce a prey population that grew too large','A thermostat turns the heater off when the room is warm'],why:'Positive feedback amplifies a change. The other three reverse a change (negative feedback).'},
+pop_bio:{q:'What are the three types of biodiversity?',a:['Genetic, species and ecosystem diversity','Plant, animal and fungal diversity','Producer, consumer and decomposer diversity','Primary, secondary and tertiary diversity'],why:'Variety of genes within a species, variety of species, and variety of ecosystems.'},
+pop_res:{q:'Why is a more biodiverse ecosystem more resilient to change?',a:['If one species declines, others can fill its role, so the ecosystem keeps working','It has fewer food web connections','It has only one dominant species','Its organisms are all genetically identical'],why:'Many species and many connections give the ecosystem backups.'},
+pop_key:{q:'Sea otters eat sea urchins, and urchins eat kelp. What happens if the otters are removed?',a:['Urchins increase and overgraze the kelp: a trophic cascade','Kelp increases because urchins leave','Nothing changes','Another species replaces the otters right away'],why:'A keystone species has a large effect on its community. Removing it causes changes that cascade through the trophic levels.'},
+pop_sec:{q:'Which is an example of secondary succession?',a:['A forest regrowing after a wildfire, where soil remains','Lichens growing on new volcanic rock','Moss on rock exposed by a glacier','Bacteria colonizing a brand-new volcanic island'],why:'Soil is still there, so it is faster than primary succession.'},
+pop_dis:{q:'How does succession after a natural disaster compare with succession after human-caused destruction?',a:['After natural disturbances a healthy ecosystem often recovers to something like its original community; after extensive human-caused damage it may never fully recover','Natural disasters always cause primary succession and humans always cause secondary succession','Ecosystems always recover faster from human-caused damage','There is no difference between them'],why:'Healthy ecosystems are adapted to natural disturbances such as fire and storms. Clearing or polluting an area can change it so much that the original community cannot return.'},
+pop_wk:{w:1,q:'What is carrying capacity? What can cause it to change?',pts:['Carrying capacity is the largest population an environment can support over time','It is set by limiting factors such as food, water, space, light, nutrients, predators and disease','If a limiting resource increases (for example more nutrients in a pond), carrying capacity rises','If resources shrink or conditions worsen, carrying capacity falls']},
+pop_wsucc:{w:1,q:'What are the differences between primary and secondary succession? Give an example of each.',pts:['Primary succession begins where there is no soil','Example: bare rock after a volcanic eruption or a retreating glacier; pioneer species such as lichens arrive first','Secondary succession begins where a disturbance left the soil in place','Example: after a fire, hurricane or abandoned farm field; it is faster']},
+/* ---------- Unit 3: atoms ---------- */
+atom_mass:{q:'An atom has 6 protons, 8 neutrons and 6 electrons. What is its mass number?',a:['14','6','20'],why:'Mass number = protons + neutrons = 6 + 8. Electrons are far too light to count.'},
+atom_iso:{rf:1,q:'Carbon-12, carbon-13 and carbon-14 are isotopes. What is true of all three?',a:['Same number of protons (6), different numbers of neutrons','Same number of neutrons, different numbers of protons','Different numbers of electrons, so different chemistry'],why:'All carbon atoms have 6 protons and 6 electrons. Isotopes differ only in neutrons: 6, 7 and 8.'},
+atom_cov:{q:'Which bond forms when atoms SHARE electrons?',a:['Covalent bond','Ionic bond','Van der Waals force'],why:'Covalent: electrons shared. Ionic: electrons transferred, and the oppositely charged ions attract.'},
+atom_ion:{q:'An atom loses an electron. It becomes…',a:['A positive ion','A negative ion','A different element'],why:'It now has more protons than electrons. Gaining an electron makes a negative ion.'},
+atom_e:{q:'Which particle has a negative charge and moves in the space around the nucleus?',a:['Electron','Proton','Neutron','Isotope'],why:'Protons (+) and neutrons (no charge) are in the nucleus. Electrons (−) are outside it.'},
+atom_num:{q:'The atomic number of an element is its number of…',a:['Protons','Neutrons','Protons plus neutrons','Valence electrons only'],why:'Atomic number = protons. Mass number = protons + neutrons.'},
+atom_chem:{rf:1,q:'Why do all the isotopes of an element have the same chemical properties?',a:['They have the same number of electrons','They have the same number of neutrons','They have the same mass','They are different elements'],why:'Chemical behavior depends on electrons. Isotopes differ only in neutrons.'},
+atom_n:{q:'An isotope has atomic number 19 and mass number 40. How many neutrons does it have?',a:['21','19','40','59'],why:'Neutrons = mass number − atomic number = 40 − 19.'},
+atom_val:{q:'What role do valence electrons play in bonding?',a:['They are the outermost electrons, the ones available to form bonds','They hold the nucleus together','They determine the mass number','They never leave the nucleus'],why:'Atoms share or transfer valence electrons when they bond.'},
+atom_vdw:{q:'Van der Waals forces are…',a:['Weak attractions between slightly charged regions of nearby molecules, like a gecko’s feet gripping a wall','Strong bonds formed by sharing electrons','Bonds formed by transferring electrons','Forces inside the nucleus'],why:'Each one is weak, but many together can hold large molecules (or a gecko) in place.'},
+atom_mol:{q:'Which type of bond holds the atoms inside a molecule, such as water, together?',a:['Covalent bonds','Ionic bonds','Van der Waals forces','Hydrogen bonds between molecules'],why:'A molecule is the smallest unit of most compounds, held together by covalent bonds.'},
+atom_use:{q:'Why are radioactive isotopes useful to biologists?',a:['They act as tracers to follow molecules, help date fossils, and can treat cancer','They turn one element into another on command','They have different chemical properties from normal atoms','They contain no neutrons'],why:'They behave chemically like normal atoms, but their radiation can be detected.'},
+atom_w:{w:1,q:'Describe the structure of an atom. For each subatomic particle give the charge, location and relative mass.',pts:['Protons: positive charge, in the nucleus, mass about 1','Neutrons: no charge, in the nucleus, mass about 1','Electrons: negative charge, in constant motion in the space around the nucleus, about 1/1840 the mass of a proton','Atoms are neutral because they have equal numbers of protons and electrons']},
+atom_wion:{w:1,q:'What are ions and how do positive and negative ions form? How do ionic and covalent bonds differ?',pts:['An ion is an atom with a charge because it gained or lost electrons','Losing electrons makes a positive ion; gaining electrons makes a negative ion','Ionic bond: electrons are transferred and the oppositely charged ions attract (for example sodium chloride)','Covalent bond: electrons are shared between atoms, forming molecules']},
+/* ---------- Unit 3: water ---------- */
+wat_hb:{rf:1,q:'Where do hydrogen bonds form in liquid water?',a:['Between adjacent water molecules: the H of one and the O of another','Between the H and O inside a single water molecule','Only between two oxygen atoms'],why:'Hydrogen bonds are weak attractions between neighboring molecules. The bonds inside one molecule are covalent.'},
+wat_cap:{rf:1,q:'Water climbs up a thin glass tube against gravity. Which two properties cause this capillary action?',a:['Adhesion and cohesion','Polarity and pH','Heat capacity and density'],why:'Adhesion pulls water up the walls of the tube. Cohesion pulls the rest of the water along.'},
+wat_coh:{q:'Water molecules sticking to OTHER water molecules is…',a:['Cohesion','Adhesion','Diffusion'],why:'Cohesion: same substance. Adhesion: different substances, like water and glass.'},
+wat_sol:{q:'In salt water, the salt is the…',a:['Solute','Solvent','Suspension'],why:'The solute is dissolved. The solvent (water) does the dissolving.'},
+wat_pol:{q:'Why is a water molecule polar?',a:['Oxygen pulls the shared electrons more strongly, so the O end is slightly negative and the H ends slightly positive','It has an extra proton','Its hydrogen atoms repel each other','It is an ion'],why:'The uneven sharing of electrons gives the molecule a slightly negative end and slightly positive ends.'},
+wat_heat:{q:'Because of its high heat capacity, water…',a:['Absorbs a lot of heat with only a small change in temperature, keeping oceans and cells stable','Boils at room temperature','Cannot dissolve salts','Freezes instantly'],why:'It takes a lot of energy to break the many hydrogen bonds between water molecules.'},
+wat_adh:{q:'Water creeps up the sides of a glass cylinder, forming a curved meniscus. This shows…',a:['Adhesion: water attracted to a different substance','Cohesion: water attracted to water','A suspension','An acid'],why:'Adhesion is attraction between molecules of different substances.'},
+wat_univ:{q:'Why can water dissolve so many substances?',a:['It is polar, so it attracts and pulls apart ions and other polar molecules','It is nonpolar','It is a strong acid','It has no charges at all'],why:'That is why water is called the universal solvent.'},
+wat_acid:{q:'An acid…',a:['Forms H⁺ ions in solution and has a pH below 7','Forms OH⁻ ions and has a pH above 7','Always has a pH of exactly 7','Contains no hydrogen'],why:'Bases form OH⁻ ions and have a pH above 7. Pure water is neutral at 7.'},
+wat_ph:{q:'What does the pH scale measure?',a:['The concentration of H⁺ ions in a solution','The temperature of a solution','How much solute is dissolved','The number of water molecules'],why:'The scale runs from 0 to 14. Lower pH means more H⁺ and a stronger acid.'},
+wat_susp:{q:'Which is a suspension rather than a solution?',a:['Blood: cells and other particles stay suspended, not dissolved','Salt dissolved in water','Sugar dissolved in tea','Carbon dioxide dissolved in soda'],why:'In a solution the solute is evenly dissolved. In a suspension, undissolved particles are spread through the liquid.'},
+wat_w:{w:1,q:'Describe the properties water has because it is polar.',pts:['Cohesion: water molecules attract each other (surface tension)','Adhesion: water is attracted to other substances (meniscus on glass)','Capillary action: adhesion and cohesion together pull water up narrow tubes, as in plant stems','High heat capacity: it absorbs a lot of heat before its temperature rises','Universal solvent: it dissolves ionic and polar substances']},
+/* ---------- Unit 3: macromolecules ---------- */
+mac_aa:{q:'Amino acids are the monomers of…',a:['Proteins','Carbohydrates','Nucleic acids'],why:'Amino acids join by peptide bonds into polypeptide chains that fold into proteins.'},
+mac_tre:{rf:1,q:'Trehalose is a molecule whose name ends in -ose. What is it?',a:['A carbohydrate (a sugar)','A protein (an enzyme)','A lipid'],why:'The suffix -ose means sugar. Enzymes usually end in -ase.'},
+mac_lip:{rf:1,q:'Which macromolecules have polar heads and nonpolar tails, and form thin cell membranes?',a:['Lipids (phospholipids)','Carbohydrates','Nucleic acids'],why:'Phospholipids line up in a bilayer: polar heads face the water, nonpolar tails face each other.'},
+mac_not:{rf:1,q:'Which is NOT a function of proteins?',a:['Storing genetic information','Speeding up reactions as enzymes','Transporting substances across membranes','Forming structures such as muscle'],why:'Nucleic acids store genetic information. Proteins do the other three, plus signaling and defense.'},
+mac_nuc:{q:'Nucleotides are the monomers of…',a:['Nucleic acids (DNA and RNA)','Lipids','Proteins'],why:'Each nucleotide has a 5-carbon sugar, a phosphate group and a nitrogenous base.'},
+mac_cho:{fixed:1,tag:'Chapter 2 practice test #7',c:1,q:'Carbon, oxygen and hydrogen atoms are in all biological macromolecules. Which macromolecules are made ONLY of these three elements?',a:['Carbohydrates only','Carbohydrates and lipids','Carbohydrates, lipids and nucleic acids','Lipids, proteins and nucleic acids','Carbohydrates, proteins and nucleic acids'],why:'Proteins also contain nitrogen. Nucleic acids contain nitrogen and phosphorus.'},
+mac_sug:{fixed:1,tag:'Chapter 2 practice test #3',c:2,q:'A student compares a model of a sugar molecule with a model of an amino acid. Which statement do the two models support?',a:['Sugars and amino acids are made of exactly the same elements','Sugars and amino acids have the same structure','They are made of the same elements, except amino acids also contain nitrogen','They are made of the same elements, except sugars also contain phosphorus','Sugars and amino acids are both polymers'],why:'Amino acids have an amino group (–NH₂). Both are monomers, not polymers.'},
+mac_use:{fixed:1,tag:'Chapter 2 practice test #1',c:4,q:'How could organisms use molecules of glucose?<br>I. Several glucose molecules could be assembled into a larger molecule.<br>II. Glucose molecules could be broken apart to form smaller molecules.<br>III. The atoms of glucose could be combined with other elements to form a different molecule.',a:['I only','III only','I and II only','I and III only','I, II and III'],why:'Glucose builds polymers like starch, is broken down for energy, and supplies atoms for other molecules.'},
+mac_back:{fixed:1,tag:'Chapter 2 practice test #2',c:0,q:'What structural feature does glucose share with larger organic molecules, including DNA and proteins?',a:['A basic structure, or backbone, formed by chains of carbon atoms','A ratio of 1 carbon to 2 hydrogen to 1 oxygen','Double covalent bonds between carbon atoms','Strong carbon bonds that can never be broken','Ionic bonds between carbon and oxygen atoms'],why:'All organic macromolecules are built on carbon skeletons.'},
+mac_val:{fixed:1,tag:'Chapter 2 practice test #6',c:2,q:'Valine is an amino acid. A procedure makes valine from glucose and other compounds in several reactions. Most likely, one of the reactions will…',a:['Remove sulfur atoms from a 6-carbon sugar','Add oxygen atoms to a 6-carbon sugar','Add an amino group (–NH₂) to a carbon compound','Remove a carboxyl group (–COOH) from a carbon compound','Add double bonds between two carbon atoms'],why:'Every amino acid has an amino group, and glucose has no nitrogen, so one must be added.'},
+mac_glu:{tag:'Chapter 2 practice test #9',q:'Glucose is an example of a ___. Many glucose molecules may join to form a complex ___, such as ___.',a:['monosaccharide; carbohydrate; cellulose','polysaccharide; protein; RNA','disaccharide; lipid; cellulose','monosaccharide; protein; carbonic anhydrase'],why:'Glucose is a single sugar. Cellulose and starch are polysaccharides built from many glucose units.'},
+mac_sat:{q:'How do saturated and unsaturated fats differ?',a:['Saturated: only single bonds between carbons, usually solid at room temperature. Unsaturated: at least one double bond, usually liquid','Saturated: double bonds, liquid. Unsaturated: single bonds, solid','Saturated fats are proteins and unsaturated fats are sugars','There is no structural difference'],why:'Saturated fatty acids hold the maximum number of hydrogen atoms. Butter is saturated; olive oil is unsaturated.'},
+mac_prim:{q:'The sequence of amino acids in a protein chain is its ___ structure.',a:['Primary','Secondary','Tertiary','Quaternary'],why:'Secondary: the chain coils or folds into helices and sheets. Tertiary: the full 3-D fold. Quaternary: several chains together.'},
+mac_quat:{q:'Hemoglobin is made of several polypeptide chains arranged together. This is ___ structure.',a:['Quaternary','Primary','Secondary','Tertiary'],why:'Quaternary structure is how multiple folded chains fit together.'},
+mac_poly:{q:'What is a polymer?',a:['A large molecule made of many monomers joined together','A single small building block','Any molecule containing metal','A type of atom'],why:'Starch is a polymer of glucose. Proteins are polymers of amino acids.'},
+mac_w:{w:1,q:'Name the four organic macromolecules. Give the monomer and main function of each.',pts:['Carbohydrates: monosaccharides such as glucose; main energy source and structure (cellulose)','Lipids: glycerol and fatty acids; long-term energy storage, cell membranes, waterproofing','Proteins: amino acids; enzymes, transport, structure, signaling and defense','Nucleic acids: nucleotides; store and transmit genetic information (DNA and RNA)']},
+mac_wc:{w:1,q:'Chapter 2 practice test #10: A carbon atom has four valence electrons. How do all living things depend on this property of carbon?',pts:['Carbon can form four strong covalent bonds','It bonds with many elements (hydrogen, oxygen, nitrogen, phosphorus, sulfur) and with other carbon atoms','It can form chains, branches and rings','This allows the huge variety of large, complex macromolecules that life is built from']},
+/* ---------- Unit 3: reactions and enzymes ---------- */
+enz_alw:{rf:1,q:'What always happens in a chemical reaction?',a:['Bonds in the reactants break and new bonds form in the products','Energy is always absorbed','Atoms are destroyed'],why:'Atoms are rearranged, never created or destroyed. Energy may be released or absorbed.'},
+enz_low:{rf:1,q:'Enzymes speed up chemical reactions because they…',a:['Lower the activation energy','Raise the activation energy','Add extra reactants'],why:'Activation energy is the energy needed to get a reaction started. A lower hill means a faster reaction.'},
+enz_ase:{q:'A molecule named "catalase" is most likely…',a:['An enzyme','A sugar','A lipid'],why:'-ase usually means enzyme. -ose means sugar.'},
+enz_site:{q:'In the lock-and-key model, the substrate fits into the enzyme’s…',a:['Active site','Nucleus','Product'],why:'The active site has a specific shape, so each enzyme works on specific substrates.'},
+enz_prod:{rf:1,q:'6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂. Which are the PRODUCTS of this reaction?',a:['Glucose and oxygen','Carbon dioxide and water','Carbon dioxide and glucose','Water and oxygen'],why:'Reactants are on the left of the arrow. Products are on the right.'},
+enz_rel:{q:'In an energy-releasing reaction, the products have ___ than the reactants.',a:['Less energy, so the graph ends lower than it starts','More energy, so the graph ends higher','Exactly the same energy','No energy at all'],why:'Energy-absorbing reactions end higher than they start and need a source of energy.'},
+enz_reuse:{q:'After an enzyme catalyzes a reaction, the enzyme is…',a:['Unchanged and can be used again','Used up','Turned into the product','Always denatured'],why:'Enzymes are catalysts. They are not consumed by the reaction.'},
+enz_den:{q:'What can denature an enzyme?',a:['High temperature or a large change in pH','Adding more substrate','Using the enzyme once','Cooling it slightly'],why:'Heat and pH changes break the weak bonds that hold the protein’s shape, so the active site no longer fits the substrate.'},
+enz_act:{q:'What is activation energy?',a:['The energy needed to get a reaction started','The energy stored in the products','The energy released as heat','The energy in an enzyme’s nucleus'],why:'Even energy-releasing reactions need a push to begin.'},
+enz_law:{fixed:1,tag:'Chapter 2 practice test #4',c:2,q:'A student investigates a chemical reaction involving carbon compounds. Which result could NOT occur, according to scientific laws about reactions, matter and energy?',a:['The reaction releases energy to the environment','The reaction absorbs energy from the environment','The mass of carbon in the products is greater than the mass of carbon in the reactants','The mass of carbon in the products equals the mass of carbon in the reactants','The reaction occurs faster in the presence of a certain protein'],why:'Matter is conserved. Atoms are rearranged, not created.'},
+enz_sim:{fixed:1,tag:'Chapter 2 practice test #5',c:0,q:'Two students build a computer simulation of a reaction that forms amino acids. Spheres are atoms and lines are chemical bonds. To be accurate, the simulation should include…',a:['Lines that break and re-form between the spheres','Spheres that break apart into small pieces','Spheres that disappear during the reaction','Spheres that appear during the reaction','Lines that never break once they are placed'],why:'Reactions break and form bonds. Atoms themselves are not broken, created or destroyed.'},
+enz_src:{fixed:1,tag:'Chapter 2 practice test #8',c:1,q:'A cell gains energy by combining glucose with oxygen in a series of reactions. The products are carbon dioxide and water. What is the source of this energy?',a:['The forces that attract protons and neutrons in carbon nuclei','The breaking of chemical bonds within the molecules of the reactants','The breaking of chemical bonds within the molecules of the products','The kinetic energy of oxygen molecules','Strong forces within the atomic nuclei of the reactants'],why:'The energy was stored in the chemical bonds of the reactants (glucose and oxygen) and is released as they are rearranged into lower-energy products.'},
+enz_wlab:{w:1,q:'Lactase enzyme lab: (a) What does lactase do? (b) What can denature an enzyme? (c) How could you tell the lactase was denatured?',pts:['(a) Lactase is the enzyme that breaks lactose into glucose and galactose','(b) High heat (boiling) or a strong change in pH can denature it','(c) No glucose showed on the glucose test strip, so the enzyme was no longer working','Control tubes show what happens with normal enzyme or with no enzyme, for comparison. Check your lab sheet for which tubes were 2 and 5']},
+enz_wact:{w:1,q:'What are enzymes? What is activation energy, and how do enzymes affect it?',pts:['Enzymes are proteins that act as biological catalysts','Activation energy is the energy needed to start a reaction','Enzymes lower the activation energy, so reactions happen faster','Substrates bind at the active site (lock and key); the enzyme is not used up']},
+/* ---------- Unit 3: cells ---------- */
+cel_pro:{q:'Which cells have NO nucleus?',a:['Prokaryotes, such as bacteria','Eukaryotes, such as plants','Eukaryotes, such as fungi'],why:'Prokaryote DNA floats in the cytoplasm. Eukaryotes (plants, animals, fungi, protists) keep DNA in a nucleus.'},
+cel_rib:{q:'Which organelle builds proteins?',a:['Ribosome','Lysosome','Vacuole'],why:'Ribosomes read the instructions that came from DNA and join amino acids into a protein.'},
+cel_lys:{q:'Lysosomes contain enzymes so that they can…',a:['Break down large molecules and worn-out cell parts','Capture sunlight','Store DNA'],why:'Lysosomes are the cell’s clean-up and recycling crew.'},
+cel_mit:{q:'Which organelle converts the chemical energy in food into ATP?',a:['Mitochondrion','Chloroplast','Golgi apparatus'],why:'Mitochondria carry out cellular respiration. Chloroplasts capture light energy to make sugar.'},
+cel_both:{q:'Which are found in BOTH prokaryotes and eukaryotes?',a:['Ribosomes, cell membrane, cytoplasm and DNA','Nucleus and mitochondria','Chloroplasts and nucleus','Golgi apparatus and endoplasmic reticulum'],why:'All cells have these four. Only eukaryotes have a nucleus and membrane-bound organelles.'},
+cel_plant:{q:'What do plant cells have that animal cells do not?',a:['A cell wall, chloroplasts and a large central vacuole','Mitochondria, ribosomes and a nucleus','A cell membrane and cytoplasm','Lysosomes and a Golgi apparatus'],why:'Plant cells also have mitochondria. Both kinds of cell have a cell membrane.'},
+cel_wall:{q:'How do the cell wall and the cell membrane differ?',a:['The wall is rigid (cellulose in plants) and gives support. The membrane is a flexible phospholipid bilayer that controls what enters and leaves','The wall is inside the membrane and controls transport','Animal cells have walls but no membranes','They are two names for the same thing'],why:'All cells have a membrane. Plants, fungi, algae and most bacteria also have a wall outside it.'},
+cel_golgi:{q:'What does the Golgi apparatus do?',a:['Modifies, sorts and packages proteins into vesicles for shipping','Makes ATP','Builds proteins from amino acids','Stores the genetic information'],why:'Proteins arrive from the rough ER and leave the Golgi in vesicles.'},
+cel_path:{q:'Which is the path of a protein that will be shipped out of the cell?',a:['Ribosome → rough ER → Golgi apparatus → vesicle → cell membrane','Golgi apparatus → ribosome → nucleus → vesicle','Lysosome → mitochondrion → ribosome → cell wall','Vesicle → Golgi apparatus → rough ER → ribosome'],why:'The nucleus sends the instructions, ribosomes build, the ER and Golgi process and package, and vesicles deliver.'},
+cel_vac:{q:'Compared with vesicles, vacuoles are…',a:['Larger, and used for longer-term storage of water, salts and nutrients','Smaller, and only used for transport','The site of protein synthesis','Found only in bacteria'],why:'A plant’s large central vacuole also pushes against the cell wall to help support the plant.'},
+cel_same:{q:'What do chloroplasts and mitochondria have in common?',a:['Both have double membranes and their own DNA, and both convert energy','Both are found only in plant cells','Both make glucose from light','Neither contains DNA'],why:'Chloroplasts capture energy (photosynthesis). Mitochondria release it (cellular respiration).'},
+cel_w:{w:1,q:'Compare and contrast chloroplasts and mitochondria.',pts:['Chloroplasts: photosynthesis; capture light energy to make sugar; in plants and algae; contain chlorophyll','Mitochondria: cellular respiration; convert the energy in food into ATP; in nearly all eukaryotes, including plants','Chloroplasts take in CO₂ and release O₂; mitochondria use O₂ and release CO₂','Both have double membranes and their own DNA']},
+cel_wp:{w:1,q:'Describe the roles of the organelles that build and ship a protein.',pts:['Nucleus: stores the DNA instructions and sends a copy out','Ribosomes: assemble amino acids into the protein','Rough ER: modifies and transports the new protein','Golgi apparatus: modifies, sorts and packages it into vesicles','Vesicles carry it to the cell membrane; mitochondria supply the ATP']},
+/* ---------- Unit 3: transport ---------- */
+tr_osm:{q:'Osmosis is the diffusion of ___ across a selectively permeable membrane.',a:['Water','Salt ions','Proteins'],why:'Water moves toward the side with the higher solute concentration.'},
+tr_hyper:{q:'A cell is placed in a very salty (hypertonic) solution. The cell will…',a:['Shrink as water leaves','Swell as water enters','Stay the same size'],why:'Hypertonic: more solute outside, so water leaves. Hypotonic: water enters. Isotonic: no net change.'},
+tr_act:{q:'Which requires energy from ATP?',a:['Active transport by a protein pump','Diffusion','Osmosis'],why:'Active transport moves substances against the gradient, from low to high concentration.'},
+tr_fac:{q:'Glucose moves down its concentration gradient through a protein channel. This is…',a:['Facilitated diffusion','Active transport','Endocytosis'],why:'It is still passive (high to low, no energy), but it needs a protein channel.'},
+tr_dif:{q:'What causes diffusion?',a:['The constant random motion of particles, which spreads them from high to low concentration','ATP supplied by the cell','Protein pumps','The cell wall'],why:'No energy from the cell is needed, so diffusion is passive transport.'},
+tr_eq:{q:'When does the net movement of diffusion stop?',a:['At equilibrium, when the concentration is the same throughout. Particles still move, but with no net change','When the cell runs out of ATP','When all particles stop moving','It never slows down'],why:'At equilibrium particles cross equally in both directions.'},
+tr_exo:{q:'A vesicle fuses with the cell membrane and releases its contents outside the cell. This is…',a:['Exocytosis','Endocytosis','Osmosis','Facilitated diffusion'],why:'Exo = exit. Endocytosis brings material in by folding the membrane around it. Both are active transport.'},
+tr_plant:{q:'A plant cell is placed in a hypotonic solution. It…',a:['Takes in water and becomes firm; the cell wall keeps it from bursting','Shrinks, and the membrane pulls away from the wall','Loses its cell wall','Does not change at all'],why:'An animal cell in the same solution could swell and burst.'},
+tr_iso:{q:'In an isotonic solution, a cell…',a:['Stays the same size: water moves in and out at equal rates','Shrinks','Swells and bursts','Stops all transport'],why:'Iso means equal: the solute concentrations inside and outside match.'},
+tr_pas:{q:'Passive transport moves substances…',a:['From high to low concentration without using energy','From low to high concentration using ATP','Only inside vesicles','Only out of the cell'],why:'Diffusion, facilitated diffusion and osmosis are all passive.'},
+tr_welo:{w:1,pre:ELO,q:'For each slide, state which way water moves (into or out of the cell) and the tonicity of the solution compared with the cell.',pts:['Slide 1 (5.0% salt): the solution is hypertonic','Water moves OUT of the cell (the cell shrinks; the membrane pulls away from the wall)','Slide 2 (0.1% salt): the solution is hypotonic','Water moves INTO the cell']},
+tr_wsel:{w:1,pre:ELO,q:'Explain why water molecules can cross the cell membrane, while dissolved salt ions (Na⁺ and Cl⁻) cannot pass freely through the bilayer on their own.',pts:['The cell membrane is selectively permeable','Small, uncharged water molecules can slip through the phospholipid bilayer (or through aquaporin channels)','Charged ions are repelled by the nonpolar (hydrophobic) fatty acid tails in the middle of the membrane','Ions need protein channels or pumps to cross']},
+/* ---------- Unit 4: photosynthesis ---------- */
+ph_green:{q:'Why do plants look green?',a:['Chlorophyll reflects green light','Chlorophyll absorbs green light','Green light has the most energy'],why:'Chlorophyll absorbs blue-violet and red light and reflects green.'},
+ph_split:{q:'In the light-dependent reactions, what is split, releasing O₂?',a:['Water','Carbon dioxide','Glucose'],why:'Splitting water supplies electrons and H⁺ ions. Oxygen is the byproduct.'},
+ph_str:{q:'Where does the Calvin cycle (the light-independent reactions) take place?',a:['Stroma','Thylakoid membrane','Mitochondria'],why:'Light-dependent reactions: thylakoid membranes. Calvin cycle: stroma.'},
+ph_atp:{q:'Where is the energy stored in an ATP molecule?',a:['In the bonds between its phosphate groups','In the adenine','In the ribose sugar'],why:'ATP is adenine + ribose + three phosphates. Breaking off the last phosphate releases energy and leaves ADP.'},
+ph_eq:{rf:1,q:'Which is the correct equation for photosynthesis?',a:['6CO₂ + 6H₂O + light → C₆H₁₂O₆ + 6O₂','C₆H₁₂O₆ + 6O₂ → 6CO₂ + 6H₂O + light','6CO₂ + 6O₂ + light → C₆H₁₂O₆ + 6H₂O','C₆H₁₂O₆ + 6H₂O → 6CO₂ + 6O₂'],why:'Reactants: carbon dioxide and water. Products: glucose and oxygen.'},
+ph_ld:{q:'What are the reactants and products of the light-dependent reactions?',a:['They use light, water, ADP and NADP⁺, and produce O₂, ATP and NADPH','They use CO₂, ATP and NADPH, and produce sugar','They use glucose and O₂, and produce CO₂ and water','They use O₂ and sugar, and produce light'],why:'The ATP and NADPH carry energy to the Calvin cycle.'},
+ph_li:{q:'What are the reactants and products of the light-independent reactions (Calvin cycle)?',a:['They use CO₂, ATP and NADPH, and produce sugar, ADP and NADP⁺','They use light and water, and produce O₂','They use O₂ and sugar, and produce ATP','They use water and NADP⁺, and produce CO₂'],why:'The ADP and NADP⁺ go back to the light-dependent reactions to be recharged.'},
+ph_nadph:{q:'What is the role of NADP⁺ / NADPH?',a:['It carries high-energy electrons from the light-dependent reactions to the Calvin cycle','It absorbs light','It splits water','It stores carbon'],why:'NADP⁺ picks up electrons and H⁺ to become NADPH.'},
+ph_pur:{q:'What is the purpose of photosynthesis?',a:['To convert light energy into chemical energy stored in sugars','To make oxygen so the plant can breathe','To break down sugars for energy','To absorb water from the soil'],why:'Oxygen is a byproduct. Storing energy in sugar is the point.'},
+ph_form:{q:'How is ATP formed and used in the cell?',a:['ADP + a phosphate + energy makes ATP. Breaking off the last phosphate releases energy for cell work','ATP is made by removing a phosphate from ADP','ATP is made only in the nucleus and stored forever','ATP gains energy when it loses adenine'],why:'ATP works like a rechargeable battery. ADP is the "uncharged" form.'},
+ph_col:{q:'Which colors of light do plants use most for photosynthesis?',a:['Blue-violet and red','Green and yellow','Only green','All colors equally'],why:'Green is mostly reflected, which is why it is not used.'},
+ph_w:{w:1,q:'Name the two major stages of photosynthesis. Where does each occur, and what is the purpose of each?',pts:['Light-dependent reactions: in the thylakoid membranes','Purpose: use light energy and water to make ATP and NADPH; oxygen is released','Light-independent reactions (Calvin cycle): in the stroma','Purpose: use ATP and NADPH to build high-energy sugars from CO₂']},
+ph_watp:{w:1,q:'Describe the structure of ATP. Where is energy stored in the molecule?',pts:['Adenine','Ribose (a 5-carbon sugar)','Three phosphate groups','Energy is stored in the bonds between the phosphate groups']},
+/* ---------- Practice final ---------- */
+F1:{fixed:1,tag:'Practice final #1',c:1,pre:SC1,q:'Which scientific question best fits the experiment Mateo conducted?',a:['How does water salinity affect the growth rate of native cordgrass?','Does planting native cordgrass increase sediment buildup compared with bare mudflats?','How do tidal cycles change the temperature of coastal mudflats?','Which species of marsh crab eats the most cordgrass leaves?'],why:'He compares a planted plot with a bare plot and measures sediment height.'},
+F2:{multi:1,tag:'Practice final #2',c:[1,3],pre:SC1,q:'Which of the following are constants in Mateo’s experiment? (Choose 2)',a:['The presence or absence of cordgrass shoots','The amount of sunlight each plot receives','The change in sediment height after one year','The tidal cycles experienced by both plots'],why:'Sunlight and tides were kept the same. Cordgrass is the independent variable. Sediment height is the dependent variable.'},
+F3:{fixed:1,tag:'Practice final #3',c:2,pre:SC1,q:'Which observation is the best evidence that cordgrass is a living organism?',a:['Cordgrass blades bend back and forth when waves wash over them','Cordgrass has green coloring similar to minerals in coastal rocks','Cordgrass cells use energy to grow taller and produce seeds for reproduction','Cordgrass is surrounded by water and mud in its habitat'],why:'Using energy, growing and reproducing are characteristics of life.'},
+F4:{multi:1,tag:'Practice final #4',c:[0,2,4],pre:SC1,q:'Which of the following are abiotic factors in Mateo’s study? (Choose all that apply)',a:['Water salinity','Fiddler crabs burrowing in the mud','Daily sunlight exposure','Decomposing bacteria in the sediment','Initial mud depth'],why:'Salinity, sunlight and mud depth are nonliving. Crabs and bacteria are biotic.'},
+F5:{fixed:1,tag:'Practice final #5',c:0,pre:SC1,q:'Cordgrass grows in salty tidal water, yet its root cells must take in water to survive. Which type of cell transport do root cells mainly use to move water across their membranes?',a:['Osmosis','Active transport','Exocytosis','Protein pump diffusion'],why:'Osmosis is the passive diffusion of water across a selectively permeable membrane.'},
+F6:{fixed:1,tag:'Practice final #6',c:1,pre:SC1,q:'Once water enters the cordgrass cells, it is used in photosynthesis. What is the direct role of water in the light-dependent reactions?',a:['It absorbs yellow and green wavelengths of sunlight','It splits to provide electrons and hydrogen ions (H⁺) while releasing oxygen gas','It bonds directly with carbon dioxide in the stroma to form glucose','It stores chemical energy for the cell to use at night'],why:'Splitting water supplies electrons and H⁺, and releases O₂.'},
+F7:{fixed:1,tag:'Practice final #7',c:1,pre:SC1,q:'Cordgrass uses sunlight to make food. Periwinkle snails graze on the cordgrass. Blue crabs eat the snails. Great blue herons prey on the crabs. Which sequence shows a valid path of energy flow?',a:['Great blue heron → blue crab → periwinkle snail → cordgrass → Sun','Sun → cordgrass → periwinkle snail → blue crab → great blue heron','Sun → periwinkle snail → cordgrass → blue crab → great blue heron','Cordgrass → Sun → blue crab → periwinkle snail → great blue heron'],why:'Sun → producer → primary consumer → secondary consumer → tertiary consumer.'},
+F8:{fixed:1,tag:'Practice final #8',c:2,pre:SC1,q:'If the cordgrass in Plot A captures 65,000 kJ of energy from sunlight, about how much energy is available at the trophic level of the blue crabs?',a:['650,000 kJ','6,500 kJ','650 kJ','65 kJ'],why:'10% rule: cordgrass 65,000 → snails 6,500 → blue crabs 650.'},
+F9:{fixed:1,tag:'Practice final #9',c:1,pre:SC1,q:'Why is far less energy available to great blue herons than to periwinkle snails in the marsh?',a:['Herons are less efficient at digesting food than snails are','Organisms at each trophic level use most of their energy for life processes and lose energy as heat','Energy is destroyed when predators consume prey','Producers hold onto 90% of their energy even after being eaten'],why:'About 90% of the energy at each level is used or lost as heat. Energy is never destroyed.'},
+F10:{fixed:1,tag:'Practice final #10',c:2,pre:SC1,q:'Ribbed mussels attach to the base of cordgrass stems. The mussels deposit nitrogen-rich waste that fertilizes the cordgrass, while the cordgrass roots shelter the mussels from predators and waves. What type of relationship is this?',a:['Parasitism','Competition','Mutualism','Predation'],why:'Both species benefit.'},
+F11:{fixed:1,tag:'Practice final #11',c:1,pre:SC1,q:'Blue crabs are predators of periwinkle snails. Which statement best predicts how their populations will interact over several years if no outside disturbances occur?',a:['Both populations will grow exponentially without limit','When snail numbers increase, crab numbers will rise, which then causes snail numbers to fall, in a repeating cycle','Blue crabs will eat every snail until both species go extinct','Neither population’s size will affect the other'],why:'Predator and prey populations rise and fall in connected cycles.'},
+F12:{fixed:1,tag:'Practice final #12',c:1,pre:SC1,q:'Mateo concludes that higher biodiversity makes a coastal wetland more resilient to storms. What does biodiversity mean in this context?',a:['The total weight of all mud and water in a square meter of marsh','The variety of different species living within the wetland ecosystem','The population size of the single dominant grass species','The number of abiotic factors present in the water'],why:'Biodiversity is the variety of life in an ecosystem.'},
+F13:{fixed:1,tag:'Practice final #13',c:1,pre:SC1,q:'At the end of the year, Plot A gained 4.2 cm of elevation and supported 18 animal species. Plot B lost 1.5 cm and supported only 4 species. Which explanation best accounts for this difference?',a:['Plot B received less sunlight and fewer tidal cycles than Plot A','Plot A’s cordgrass roots stabilized the mud and provided food and habitat that supported a complex community','Plot B was located in freshwater while Plot A was in saltwater','Plot A had no predators to eat the primary consumers'],why:'Sunlight, tides and salinity were constants, so the cordgrass explains the difference.'},
+F14:{fixed:1,tag:'Practice final #14',c:1,pre:SC2,q:'A researcher places kangaroo rat red blood cells in a beaker of distilled water (0% solute). Compared with the inside of the cells, the distilled water is ___, so water will naturally move ___ the cells.',a:['hypertonic; out of','hypotonic; into','isotonic; equally in and out of','hypertonic; into'],why:'Distilled water has less solute than the cytoplasm, so it is hypotonic and water flows in by osmosis.'},
+F15:{fixed:1,tag:'Practice final #15',c:2,pre:SC2,q:'A kangaroo rat’s kidney is made of epithelial tissue, connective tissue, nerve tissue and smooth muscle tissue working together to filter blood and conserve water. Which level of biological organization is the kidney?',a:['Cell','Tissue','Organ','Organ system'],why:'Several tissue types working together for one function form an organ.'},
+F16:{fixed:1,tag:'Practice final #16',c:0,pre:SC2,q:'When a kangaroo rat eats unusually salty seeds, the solute concentration in its blood rises slightly above normal. Which stimulus and response let it restore internal balance?',a:['Stimulus: increased blood solute concentration. Response: kidneys reabsorb more water and excrete excess salt in concentrated urine','Stimulus: decreased body temperature. Response: sweat glands release large amounts of water onto the skin','Stimulus: increased water in the blood. Response: the rat drinks more water to dilute its blood','Stimulus: decreased blood solute concentration. Response: kidneys stop filtering blood entirely'],why:'The stimulus is the change (more solute). The response reverses it.'},
+F17:{fixed:1,tag:'Practice final #17',c:2,pre:SC2,q:'Which statement best describes the feedback mechanism that regulates water and salt balance in the kangaroo rat’s blood?',a:['A positive feedback loop, because the kidneys continually amplify blood salt levels higher and higher','A positive feedback loop, because the body responds to a change by returning conditions to normal','A negative feedback loop, because the body detects a deviation from equilibrium and triggers a response to reverse it','A negative feedback loop, because the rat loses water until its cells shrink'],why:'Negative feedback counteracts a change to bring conditions back to the set point.'},
+F18:{fixed:1,tag:'Practice final #18',c:0,pre:SC2,q:'Maintaining a stable internal water balance despite extreme desert heat demonstrates which fundamental characteristic of life?',a:['Homeostasis','Evolutionary adaptation','Photosynthesis','Asexual reproduction'],why:'Homeostasis is keeping internal conditions stable while the environment changes.'},
+F19:{fixed:1,tag:'Practice final #19',c:1,pre:SC3,q:'In a healthy lichen, how do the photosynthetic green algae benefit the fungus?',a:['The algae provide structural shelter and absorb minerals from bare rock for the fungus','The algae perform photosynthesis to produce glucose that the fungus uses for energy','The algae consume the fungus to keep it from overgrowing the rock','The algae release carbon dioxide so the fungus can perform photosynthesis'],why:'The algae are the producers. The fungus cannot make its own food.'},
+F20:{fixed:1,tag:'Practice final #20',c:2,pre:SC3,q:'A researcher studies how the green algae, the fungus, mountain goats and alpine wildflowers interact on a single rocky ridge. Which level of ecological organization is the researcher studying?',a:['Organism','Population','Community','Biosphere'],why:'Several populations of different species interacting in one area form a community.'},
+F21:{fixed:1,tag:'Practice final #21',c:1,pre:SC3,q:'Why does the breakdown of chlorophyll by acid rain stop the lichen’s algae from producing food?',a:['Chlorophyll is the enzyme that builds glucose in the stroma','Chlorophyll is the pigment that absorbs light energy to power the light-dependent reactions','Chlorophyll transports water from the fungus into the algal nucleus','Chlorophyll stores starch inside the cell wall'],why:'Without chlorophyll, no light energy is captured, so no ATP or NADPH is made.'},
+F22:{fixed:1,tag:'Practice final #22',c:1,pre:SC3+SO2,q:'Ecologists measured lichen survival at different distances from an industrial smokestack. Which choice correctly identifies the independent and dependent variables in this field study?',a:['Independent: percentage of lichen cover. Dependent: sulfur dioxide concentration','Independent: sulfur dioxide concentration. Dependent: percentage of lichen cover','Independent: type of mountain rock. Dependent: wind speed','Independent: percentage of lichen cover. Dependent: distance from the highway'],why:'SO₂ is the factor that changes from site to site. Lichen cover is the measured outcome.'},
+F23:{fixed:1,tag:'Practice final #23',c:0,pre:SO2,q:'Based on the data, what is the relationship between sulfur dioxide concentration and lichen survival?',a:['As sulfur dioxide concentration increases, healthy lichen cover decreases','As sulfur dioxide concentration increases, healthy lichen cover increases','Sulfur dioxide concentration has no measurable effect on lichen cover','Lichen cover only decreases when sulfur dioxide drops below 30 mg'],why:'As SO₂ rises from 10 to 140 mg, lichen cover falls from 84% to 4%.'},
+F24:{fixed:1,tag:'Practice final #24',c:1,pre:SC3,q:'During healthy photosynthesis in the lichen’s algae, oxygen gas (O₂) is released as a byproduct. Which stage and process of photosynthesis directly generates this oxygen?',a:['The Calvin cycle, when carbon dioxide molecules are split by rubisco','The light-dependent reactions, when water molecules are split using light energy','The Calvin cycle, when G3P molecules combine to form glucose','The light-dependent reactions, when ATP synthase bonds ADP and phosphate'],why:'The oxygen comes from water split in the light-dependent reactions.'},
+F25:{fixed:1,tag:'Practice final #25',c:3,pre:SC3,q:'To make ATP during photosynthesis, algal cells pump hydrogen ions (H⁺) from the stroma into the thylakoid space, moving them from an area of lower concentration to an area of higher concentration. Which transport process is this?',a:['Simple diffusion','Osmosis','Facilitated diffusion','Active transport'],why:'Moving against the concentration gradient (low to high) requires energy.'},
+F26:{fixed:1,tag:'Practice final #26',c:2,pre:SC3,q:'Inside a lichen, the fungus performs cellular respiration and the green algae perform photosynthesis. Which pairing correctly matches a molecule with its direction of movement?',a:['Carbon dioxide: moves from algae to fungus','Oxygen: moves from fungus to algae','Glucose: moves from algae to fungus','Water: produced only by algae and never used in photosynthesis'],why:'Algae make glucose and O₂, which go to the fungus. The fungus’s CO₂ goes to the algae.'},
+F27:{fixed:1,tag:'Practice final #27',c:0,pre:SC3,q:'If a biologist examines cells from both partners in a lichen under a microscope, which organelles would she expect to find in each?',a:['Algal cells have both chloroplasts and mitochondria; fungal cells have mitochondria but no chloroplasts','Algal cells have only chloroplasts; fungal cells have only mitochondria','Both algal cells and fungal cells have chloroplasts and mitochondria','Algal cells have mitochondria; fungal cells have chloroplasts'],why:'Photosynthetic eukaryotes need both. Fungi do not photosynthesize.'},
+F28:{fixed:1,tag:'Practice final #28',c:1,pre:SC3,q:'Both the algae and the fungus rely on glucose. Beyond being an immediate source of energy for cellular respiration, why is glucose essential for building living cells?',a:['Glucose is a lipid that forms the waterproof outer coating of the lichen','The carbon, hydrogen and oxygen atoms in glucose can be rearranged to form the carbon skeletons of amino acids, lipids and other macromolecules','Glucose directly encodes genetic instructions in the nucleus, like DNA','Glucose is the only macromolecule found in fungal cell walls'],why:'Glucose supplies the carbon backbone for the cell’s other organic molecules.'},
+F29:{fixed:1,tag:'Practice final #29',c:1,pre:SC3,q:'Which statement accurately compares the four major classes of organic macromolecules found in lichen cells?',a:['Proteins are built from monosaccharides and store genetic information','Nucleic acids are built from nucleotides and store and transmit genetic information','Carbohydrates are built from amino acids and speed up chemical reactions','Lipids are built from nucleotides and form structural enzymes'],why:'Proteins: amino acids. Carbohydrates: monosaccharides. Lipids: glycerol and fatty acids.'},
+F30:{fixed:1,tag:'Practice final #30',c:1,pre:SC3,q:'A student places an algal cell in a concentrated salt solution (10% salt) and watches the cell membrane pull away from the rigid cell wall as the central vacuole shrinks. Why did the cell wall stay intact while the cell membrane shrank inward?',a:['The cell wall is made of hydrophobic lipids that repel all water molecules','The cell wall is a rigid outer structure made of cellulose that provides support, whereas the flexible membrane shrinks as water leaves the cytoplasm by osmosis','Active transport pumped the cell wall outward while pulling the nucleus inward','Salt ions entered the central vacuole and dissolved the cell membrane'],why:'The solution is hypertonic, so water leaves by osmosis. The rigid wall keeps its shape.'},
+FR1a:{w:1,pre:KELP,q:'Free response 1A: Identify the independent and dependent variables in the ecologists’ comparison.',pts:['Independent variable: the presence or absence of sea otters','Dependent variable: sea urchin density, percent kelp cover, and/or the number of fish and invertebrate species']},
+FR1b:{w:1,pre:KELP,q:'Free response 1B: What ecological term describes the role sea otters play in this kelp forest? Explain using specific data from the study.',pts:['Term: keystone species','Otters keep urchin numbers low (2 per m² with otters, 48 without)','That prevents overgrazing of the kelp (85% cover with otters, 5% without)','Which supports high biodiversity (over 40 species with otters, 9 without)']},
+FR1c:{w:1,q:'Free response 1C: Giant kelp needs bright sunlight, and sunlight only reaches about 25 meters deep in clear coastal water. Identify the limiting factor and explain how it affects the carrying capacity of kelp in deeper water.',pts:['The limiting factor is sunlight (light availability)','Kelp needs light for photosynthesis to make energy and grow','Below about 25 m there is not enough light, so kelp cannot grow there','So the carrying capacity for kelp in deep water is near zero']},
+FR1d:{w:1,pre:KELP,q:'Free response 1D: Suppose sea otters were suddenly removed from a healthy kelp forest in Year 5 of a 15-year study. Describe the shape of the line you would draw for the sea urchin population from Year 1 to Year 15.',pts:['Low and fairly flat from Year 1 to Year 5 (around 2 urchins per m²)','Rises sharply after Year 5, once the otters are gone','Eventually levels off at a much higher carrying capacity (around 48 per m²)']},
+FR2c:{w:1,pre:ELO,q:'Free response 2C: Which class of organic macromolecule makes up the main bilayer of the cell membrane that blocks charged ions from crossing freely?',pts:['Lipids','Specifically phospholipids']},
+FR2d:{w:1,q:'Free response 2D: In a heatwave, Elodea leaves lose water faster and their cells lose turgor pressure. In response, guard cells change shape to close the leaf pores, which reduces further water loss and stabilizes water levels. Is this a positive or negative feedback loop? Explain.',pts:['Negative feedback loop','The change (water loss) triggers a response (guard cells close the pores)','The response reduces water loss, reversing the change','That brings the plant’s water balance back toward equilibrium']},
+FR2e:{w:1,q:'Free response 2E: Above 45 °C, Elodea dies because essential photosynthetic enzymes stop working. (1) Name one specific enzyme involved in photosynthesis. (2) Describe its normal role. (3) Explain why extreme heat makes it stop working.',pts:['(1) Rubisco (ATP synthase or NADP⁺ reductase also earn credit)','(2) Rubisco captures CO₂ and attaches it to a carbon compound in the Calvin cycle to help build sugars (ATP synthase: lets H⁺ flow through it to join ADP and phosphate into ATP)','(3) Heat breaks the weak bonds holding the enzyme’s 3-D shape, so it denatures','Its active site changes shape and can no longer bind its substrate']},
+FR3a:{w:1,q:'Free response 3A: Label each as a Light-Dependent Input, Light-Dependent Output, Calvin Cycle Input or Calvin Cycle Output: sunlight, water, oxygen gas, carbon dioxide, glucose, and ATP (sent from thylakoid to stroma).',pts:['Sunlight: light-dependent input','Water: light-dependent input','Oxygen gas: light-dependent output','Carbon dioxide: Calvin cycle input','Glucose: Calvin cycle output','ATP: light-dependent output (Calvin cycle input is also accepted)']},
+FR3b:{w:1,pre:DISK,q:'Free response 3B: Write a claim, evidence and reasoning to answer: How does light intensity affect the rate of photosynthesis in spinach leaf disks?',pts:['Claim: increasing light intensity increases the rate of photosynthesis; with no light, photosynthesis stops','Evidence: at 10 cm (very high light) 10 of 10 disks floated; at 25 cm, 8; at 50 cm, only 3; under foil, 0','Reasoning: light powers the light-dependent reactions, where water is split and O₂ is released','More light means O₂ bubbles form faster, so more disks float; with no light no O₂ is made, so none float']},
+};
+for(const k in Q)Q[k].id=k;
+const ans=q=>q.w?q.pts.join(' · '):q.multi?q.c.map(i=>q.a[i]).join(' · '):q.a[q.c||0];
+
+/* ================= ENGINE ================= */
+"use strict";
+const $=s=>document.querySelector(s);
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const hex=c=>'#'+c.toString(16).padStart(6,'0');
+const pretty=s=>s.replace(/\bCO2\b/g,'CO₂').replace(/\bH2O\b/g,'H₂O').replace(/\bO2\b/g,'O₂').replace(/H-plus/g,'H⁺').replace(/NADP H\b/g,'NADPH').replace(/O-H minus/g,'OH⁻');
+
+/* ---------- saved progress (this browser only) ---------- */
+let SAVE={stars:{},missed:[],last:0};
+try{const s=JSON.parse(localStorage.getItem('bioFinalObby'));if(s&&s.stars)SAVE=Object.assign(SAVE,s)}catch(e){}
+const persist=()=>{try{localStorage.setItem('bioFinalObby',JSON.stringify(SAVE))}catch(e){}};
+
+/* ---------- audio: recorded vocal + beat stems, looped in sync ---------- */
+const AU={ctx:null,gM:null,gV:null,sfx:null,cache:{},cur:null,music:true,vox:true,token:0};
+function auInit(){
+  if(AU.ctx)return;const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
+  try{AU.ctx=new C()}catch(e){return}
+  AU.gM=AU.ctx.createGain();AU.gV=AU.ctx.createGain();AU.sfx=AU.ctx.createGain();
+  AU.gM.gain.value=AU.music?.5:0;AU.gV.gain.value=AU.vox?1:0;AU.sfx.gain.value=.3;
+  const comp=AU.ctx.createDynamicsCompressor();comp.threshold.value=-10;comp.ratio.value=4;
+  AU.gM.connect(comp);AU.gV.connect(comp);comp.connect(AU.ctx.destination);AU.sfx.connect(AU.ctx.destination)}
+async function fetchBuf(url){const r=await fetch(url);if(!r.ok)throw new Error(url);const ab=await r.arrayBuffer();
+  return await new Promise((res,rej)=>AU.ctx.decodeAudioData(ab,res,rej))}
+function loadSong(id){
+  if(!AU.cache[id])AU.cache[id]=(async()=>{
+    const [meta,i,v]=await Promise.all([fetch('audio/'+id+'.json').then(r=>{if(!r.ok)throw new Error('meta');return r.json()}),fetchBuf('audio/'+id+'_i.mp3'),fetchBuf('audio/'+id+'_v.mp3')]);
+    return {meta,i,v}})();
+  return AU.cache[id]}
+function stopSong(){if(AU.cur){AU.cur.n.forEach(n=>{try{n.stop()}catch(e){}});AU.cur=null}kLine=-9}
+async function playSong(id,nextId){
+  auInit();if(!AU.ctx)return;const tok=++AU.token;stopSong();songNote('Loading the track…');
+  let s;try{s=await loadSong(id)}catch(e){delete AU.cache[id];if(tok===AU.token)songNote('The music for this stage could not load. The game still works.');return}
+  if(tok!==AU.token||state==='menu')return;
+  if(AU.ctx.state==='suspended')AU.ctx.resume().catch(()=>{});
+  const t0=AU.ctx.currentTime+.12;
+  const mk=(buf,g)=>{const n=AU.ctx.createBufferSource();n.buffer=buf;n.loop=true;n.loopStart=s.meta.pre;n.loopEnd=s.meta.pre+s.meta.len;n.connect(g);n.start(t0,s.meta.pre);return n};
+  AU.cur={id,t0,meta:s.meta,n:[mk(s.i,AU.gM),mk(s.v,AU.gV)]};
+  for(const k in AU.cache)if(k!==id)delete AU.cache[k]}
+function songTime(){const c=AU.cur;if(!c)return -1;const t=AU.ctx.currentTime-c.t0;return t<0?-1:t%c.meta.len}
+function restartSong(){if(AU.cur){const id=AU.cur.id;playSong(id,nextSong())}}
+function sfx(kind){if(!AU.ctx)return;const t=AU.ctx.currentTime;
+  const o=(type,f,at,dur,v,f2)=>{const n=AU.ctx.createOscillator(),g=AU.ctx.createGain();n.type=type;n.frequency.setValueAtTime(f,at);if(f2)n.frequency.exponentialRampToValueAtTime(f2,at+dur);g.gain.setValueAtTime(v,at);g.gain.exponentialRampToValueAtTime(.001,at+dur);n.connect(g);g.connect(AU.sfx);n.start(at);n.stop(at+dur+.02)};
+  if(kind==='ok'){o('triangle',660,t,.1,.5);o('triangle',990,t+.09,.16,.5)}
+  else if(kind==='bad')o('sawtooth',140,t,.3,.4,80);
+  else if(kind==='jump')o('square',300,t,.1,.1,520);
+  else if(kind==='pad')o('sawtooth',200,t,.5,.35,1200);
+  else if(kind==='item'){o('sine',880,t,.08,.4);o('sine',1320,t+.06,.1,.4)}
+  else if(kind==='win'){[523,659,784,1047].forEach((f,i)=>o('triangle',f,t+i*.11,.25,.5))}}
+
+/* ---------- lyric ticker ---------- */
+let kLine=-9,kWord=-1,kSpans=[];
+function songNote(msg){const el=$('#lyric');el.hidden=false;el.innerHTML=`<div class="tag">Music</div><div class="nxt">${msg}</div>`;kLine=-9}
+function karaoke(){
+  const el=$('#lyric'),c=AU.cur;
+  if(state==='menu'||state==='end'){el.hidden=true;kLine=-9;return}
+  if(!c)return;
+  const t=songTime(),L=c.meta.lines;let i=-1;
+  for(let k=0;k<L.length;k++){if(L[k].t-.45<=t)i=k;else break}
+  if(i===L.length-1){const W=L[i].w;if(t>W[W.length-1][1]+1.6)i=-1}
+  if(t<0)i=-1;
+  if(i!==kLine){kLine=i;kWord=-2;el.hidden=false;
+    if(i<0){el.innerHTML=`<div class="tag">${c.meta.title}</div><div class="nxt">♪ beat break ♪</div><div class="nxt">${pretty(L[0].text)}</div>`;kSpans=[]}
+    else{el.innerHTML=`<div class="tag">${L[i].sec==='hook'?'Hook':'Verse'} · ${AU.vox?'now rapping':'vocals off'}</div><div class="now">${L[i].w.map((w,k)=>`<span>${pretty(w[0])}</span>`+(w[0]==='NADP'&&L[i].w[k+1]&&L[i].w[k+1][0][0]==='H'?'':' ')).join('')}</div><div class="nxt">${L[i+1]?pretty(L[i+1].text):'&nbsp;'}</div>`;
+      kSpans=[...el.querySelectorAll('.now span')]}}
+  if(i>=0){let wi=-1;const W=L[i].w;for(let k=0;k<W.length;k++)if(W[k][1]<=t+.04)wi=k;
+    if(wi!==kWord){kWord=wi;kSpans.forEach((s,k)=>s.classList.toggle('on',k<=wi))}}}
+
+/* ---------- world ---------- */
+let scene,camera,renderer,world,state='menu';
+let plats=[],items=[],gates=[],kills=[],deco=[];
+const counts={};
+let cz=6,cy=0,SC=0x3ddc84,cur=-1,curDef=null,spawn=[0,0,2];
+const PX=72;
+function label(text,w,h,o={}){
+  const cw=Math.round(w*PX),ch=Math.round(h*PX),cv=document.createElement('canvas');cv.width=cw;cv.height=ch;const x=cv.getContext('2d');
+  x.fillStyle=o.bg||'#160b3a';const r=14;x.beginPath();x.moveTo(r,0);x.arcTo(cw,0,cw,ch,r);x.arcTo(cw,ch,0,ch,r);x.arcTo(0,ch,0,0,r);x.arcTo(0,0,cw,0,r);x.fill();
+  x.lineWidth=6;x.strokeStyle=o.bd||'#ffd23f';x.stroke();
+  x.fillStyle=o.fg||'#fff';x.textAlign='center';x.textBaseline='middle';
+  let fs=o.fs||36,lines;
+  for(;fs>9;fs-=2){x.font='900 '+fs+'px "Trebuchet MS",Arial,sans-serif';lines=[];
+    text.split('\n').forEach(par=>{let ln='';par.split(' ').forEach(wd=>{const t=ln?ln+' '+wd:wd;if(x.measureText(t).width>cw-24&&ln){lines.push(ln);ln=wd}else ln=t});lines.push(ln)});
+    if(lines.length*fs*1.2<=ch-14&&lines.every(l=>x.measureText(l).width<=cw-18))break}
+  lines.forEach((l,i)=>x.fillText(l,cw/2,ch/2+(i-(lines.length-1)/2)*fs*1.2));
+  const tex=new THREE.CanvasTexture(cv);
+  return new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:tex,transparent:true}))}
+function sign(text,x,y,z,w,h,o={}){const m=label(text,w,h,o);m.position.set(x,y,z);m.rotation.y=o.ry!==undefined?o.ry:(x<0?.42:x>0?-.42:0);world.add(m);return m}
+function side(text,sideX,w,h,o={}){if(o.fs)o.fs=Math.round(o.fs*1.25);return sign(text,sideX*(o.x||14.5),cy+(o.y||4.6),cz-(o.dz===undefined?6:o.dz),w*1.22,h*1.22,o)}
+function mesh(geo,color,x,y,z,o={}){const M=o.basic?THREE.MeshBasicMaterial:THREE.MeshLambertMaterial;const m=new THREE.Mesh(geo,new M({color,transparent:o.op!==undefined,opacity:o.op===undefined?1:o.op}));m.position.set(x,y,z);world.add(m);return m}
+function box(w,h,d,color,x,y,z,op){return mesh(new THREE.BoxGeometry(w,h,d),color,x,y,z,op===undefined?{}:{op})}
+function plat(x,top,z,w,d,color,o={}){const m=box(w,o.th||1,d,color,x,top-(o.th||1)/2,z,o.blink||o.op?(o.op||1):undefined);
+  const p=Object.assign({x,y:top,z,w,d,m,bx:x,by:top,bz:z,bw:w,bd:d,solid:true},o);plats.push(p);return p}
+function add(w,d,gap,o={}){cy+=o.dy||0;const z=cz-gap-d/2;const p=plat(o.x||0,cy,z,w,d,o.c!==undefined?o.c:SC,o);cz=z-d/2;return p}
+function tag(p,text,o={}){const l=label(text,o.w||Math.min(p.w,4.3),o.h||1.5,Object.assign({bg:'#fff',fg:'#160b3a',bd:'#160b3a',fs:26},o));l.position.set(0,(p.th||1)/2+(o.up===undefined?1.1:o.up),-(p.d/2)+.2);p.m.add(l);return l}
+function item(text,color,key,x,y,z,att){const m=mesh(new THREE.SphereGeometry(.75,14,10),color,x,y,z,{basic:1});
+  const l=label(text,2.2,.9,{bg:'#160b3a',bd:'#fff',fs:34});l.position.y=1.35;m.add(l);
+  const it={m,key,x,y,z,att,ox:att?x-att.x:0,oz:att?z-att.z:0,oy:att?y-att.y:0,got:false,lab:l};items.push(it);return it}
+function kill(x,y,z,w,h,d,o={}){const m=box(w,h,d,0xff2a55,x,y,z);m.material.emissive=new THREE.Color(0x66001a);
+  const k=Object.assign({x,y,z,w,h,d,m,bx:x,bz:z},o);if(o.text){const l=label(o.text,Math.max(2.6,Math.min(w,5)),.9,{bg:'#ff2a55',fg:'#fff',bd:'#fff',fs:26});l.position.set(0,h/2+.7,0);m.add(l)}kills.push(k);return k}
+
+/* stage pieces */
+function startPad(){const p=add(12,8,0,{kind:'cp'});spawn=[0,cy,p.z+1];
+  sign(curDef.name.toUpperCase()+'\n'+curDef.sub,-12,cy+4,p.z-6,8,3.2,{bg:'#160b3a',bd:hex(SC)});return p}
+function gate(qs,need){const p=add(12,8,3,{c:0x8f7fd6,kind:'cp'});const wz=p.z-3;
+  const m=box(12,7,.6,0xff4f9a,0,cy+3.5,wz,.55);const l=label('GATE\nAnswer to open',6,2.4,{bg:'#ff4f9a',fg:'#160b3a',bd:'#fff'});l.position.set(0,.5,.4);m.add(l);
+  gates.push({z:wz,w:12,qs,need,open:false,m,cool:0});if(need)curDef.need=need;return p}
+const ACOL=[0x3ad6ff,0xffd23f,0xff9f1c,0xb98cff,0x3ddc84];
+function qjump(q,dy){
+  const opts=q.fixed?q.a.slice():shuffle([q.a[0]].concat(shuffle(q.a.slice(1)).slice(0,q.a.length>3?3:2))),n=opts.length,W=Math.max(12,n*5.6+1.5),right=q.a[q.c||0];
+  const pad=add(W,6,3,{c:0xf6f1ff,kind:'cp',q,dy:dy||0});pad.opts=opts;
+  const az=cz-4-2.5;
+  opts.forEach((t,i)=>{const p=plat((i-(n-1)/2)*5.6,cy,az,4.4,5,ACOL[i],{kind:t===right?'right':'wrong',q});
+    const lg=t.length>24||q.fixed;const l=label(lg?'ABCDE'[i]:'ABCDE'[i]+':  '+t,lg?2.4:4.3,2.3,{bg:'#fff',fg:'#160b3a',bd:'#160b3a',fs:lg?110:30});l.position.set(0,2.1,-2.3);p.m.add(l)});
+  cz=az-2.5;add(W+2,5,3.5,{c:0xf6f1ff,kind:'qend'})}
+function sortRun(prompt,rows,o={}){
+  const pad=add(12,6,3,{c:0xf6f1ff,kind:'cp',sort:prompt});
+  sign(prompt,0,cy+5.2,pad.z-2.6,9,1.9,{ry:0,bg:'#ffd23f',fg:'#160b3a',bd:'#fff'});
+  rows.forEach(row=>{const n=row.length,z=cz-3-2.1;
+    row.forEach((r,i)=>{const x=(i-(n-1)/2)*(n>2?5.6:6.4);
+      const p=plat(x,cy,z,4.2,4.2,r[3]||o.col||0x6a55c8,{kind:r[1]?'good':'fake',why:r[2]||o.why,lab:r[0]});
+      const l=label(r[0],4.1,1.5,{bg:'#fff',fg:'#160b3a',bd:'#160b3a',fs:27});l.position.set(0,1.5,-1.9);p.m.add(l)});
+    cz=z-2.1});
+  add(12,5,3,{c:0xf6f1ff,kind:'sortend'})}
+function hazard(bars){add(10,4,3,{c:0xf6f1ff,kind:'cp'});const len=9*bars.length+7,p=add(10,len,0,{c:0x4a3f7a});
+  bars.forEach((b,i)=>kill(0,cy+.45,p.z+len/2-7-9*i,b[1]||6,.9,.7,{text:b[0],mv:{amp:b[2]===undefined?2:b[2],spd:b[3]||1.2,ph:i*2.1}}));return p}
+function lightPad(msg,rise){const p=add(6,5,3,{c:0xffd23f,kind:'pad',boost:26,msg});
+  return [p,add(12,12,1,{dy:rise||8})]}
+function portal(){const p=add(12,10,3,{c:0xffd23f,kind:'portal'});
+  const ring=mesh(new THREE.TorusGeometry(3.2,.45,10,28),0x3ad6ff,0,cy+3.6,p.z-2,{basic:1});deco.push({m:ring,spinZ:1.2});
+  sign(cur<STAGES.length-1?'STAGE CLEAR\nstep in for the next stage':'FINISH\nstep in',0,cy+8.2,p.z-2,7,2,{ry:0});return p}
+function scenery(seed){let s=seed*9301+49297;const rnd=()=>{s=(s*9301+49297)%233280;return s/233280};
+  for(let i=0;i<34;i++){const z=6-i*(Math.abs(cz)+40)/34,sd=i%2?1:-1,sz=5+rnd()*7;
+    const g=i%3===0?new THREE.SphereGeometry(sz*.7,12,8):i%3===1?new THREE.CylinderGeometry(sz,sz,2.5,18):new THREE.IcosahedronGeometry(sz*.7,0);
+    mesh(g,curDef.deco[i%curDef.deco.length],sd*(78+rnd()*45),i%3===0?8+40*rnd():-34-rnd()*26,z,{op:.8})}}
+
+/* ---------- stage loading ---------- */
+function clearWorld(){if(world){world.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose()}});scene.remove(world)}
+  world=new THREE.Group();scene.add(world);plats=[];items=[];gates=[];kills=[];deco=[];for(const k in counts)delete counts[k]}
+function nextSong(){const d=STAGES[cur+1];return d?d.song:null}
+function loadStage(i,fromMenu){
+  cur=i;curDef=STAGES[i];curDef.need=null;clearWorld();cz=6;cy=0;SC=curDef.col;
+  scene.background.set(curDef.bg);scene.fog.color.set(curDef.bg);
+  curDef.build();scenery(i+1);
+  ST={asked:0,first:0,missed:[],falls:0,t0:performance.now()};wrongNow=new Set();
+  pl.cp=spawn.slice();pl.x=spawn[0];pl.y=spawn[1]+.2;pl.z=spawn[2];pl.vy=0;pl.g=null;yaw=0;keys={};
+  showQ(null);$('#start').hidden=true;$('#end').hidden=true;$('#modal').hidden=true;state='play';
+  SAVE.last=i;persist();hud();toast('Stage '+(i+1)+': '+curDef.name,'good',2600);
+  playSong(curDef.song,nextSong())}
+
+/* ---------- player ---------- */
+const pl={x:0,y:0,z:0,vy:0,g:null,coy:0,cp:[0,0,0],face:0};
+let av,legs=[],arms=[],yaw=0,keys={},jumpQ=false,activeQ=null,t=0,ST={asked:0,first:0,missed:[],falls:0,t0:0},wrongNow=new Set();
+function avatar(){av=new THREE.Group();
+  const mk=(w,h,d,c,x,y,z)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color:c}));m.position.set(x,y,z);av.add(m);return m};
+  mk(1,1.1,.55,0xf6f1ff,0,1.45,0);mk(.3,1.1,.57,0x3ad6ff,0,1.45,0);mk(.75,.75,.75,0xffd23f,0,2.4,0);
+  mk(.8,.2,.1,0x160b3a,0,2.5,-.36);mk(.34,.08,.05,0x160b3a,0,2.2,-.39);mk(.8,.22,.8,0x7a4a2a,0,2.84,0);
+  legs=[mk(.42,.9,.45,0x321c7a,-.26,.45,0),mk(.42,.9,.45,0x321c7a,.26,.45,0)];
+  arms=[mk(.3,1,.4,0xf6f1ff,-.67,1.45,0),mk(.3,1,.4,0xf6f1ff,.67,1.45,0)];
+  scene.add(av)}
+function toast(msg,cls,ms){const el=$('#toast');el.textContent=msg;el.className='hud '+(cls||'');el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,ms||3600)}
+function hud(){const s=curDef;if(!s)return;$('#sname').textContent='Stage '+(cur+1)+'/'+STAGES.length+' · '+s.name;
+  const g=gates.find(g=>!g.open&&g.need),n=g?' · '+g.need.short+' '+Math.min(counts[g.need.key]||0,g.need.n)+'/'+g.need.n:'';
+  $('#sstat').textContent=s.unit+n+' · falls '+ST.falls}
+function showQ(p){activeQ=p;const b=$('#qbox');if(!p){b.hidden=true;return}b.hidden=false;
+  if(p.sort){b.innerHTML=`<h3>${p.sort}</h3><small>Wrong platforms vanish. You restart from this pad.</small>`;return}
+  const rf=p.q.rf?'<span class="rf">on your reflection list</span>':'';
+  b.innerHTML=p.q.fixed?`<h3>${p.q.tag}: jump on your answer</h3><div>${p.opts.map((o,i)=>`<span><b>${'ABCDE'[i]}</b></span>`).join('')}</div><small>Press T to read the question again</small>`
+   :`<h3>${p.q.q}${rf}</h3><div>${p.opts.map((o,i)=>`<span><b>${'ABCDE'[i]}</b> ${o}</span>`).join('')}</div>`}
+function readQ(p){const q=p.q;state='modal';keys={};modalPick=null;
+  $('#mcard').innerHTML=`<p class="tag">${q.tag} · read it like the real test, then jump on the letter</p>${preOf(q)}<h3 class="qh">${q.q}</h3>${p.opts.map((o,i)=>`<div class="ro"><kbd>${'ABCDE'[i]}</kbd><span>${o}</span></div>`).join('')}<button class="btn" id="rd" style="margin-top:14px">Go jump on my answer</button>`;
+  $('#modal').hidden=false;const t0=performance.now();$('#rd').onclick=()=>{if(performance.now()-t0<450)return;$('#modal').hidden=true;state='play'};setTimeout(()=>{const b=$('#rd');if(b)b.focus()},500)}
+function miss(q){if(!ST.missed.includes(q))ST.missed.push(q);if(!SAVE.missed.includes(q.id)){SAVE.missed.push(q.id);persist()}}
+function unmiss(q){const i=SAVE.missed.indexOf(q.id);if(i>=0){SAVE.missed.splice(i,1);persist()}}
+function respawn(msg){pl.x=pl.cp[0];pl.y=pl.cp[1]+.2;pl.z=pl.cp[2];pl.vy=0;pl.g=null;ST.falls++;hud();
+  plats.forEach(p=>{if(p.kind==='fake'){p.gone=false;p.m.visible=true}});if(msg)toast(msg,'bad',4200)}
+function onLand(p){
+  const k=p.kind;
+  if(k==='cp'){pl.cp=[p.x,p.y,p.z];
+    if(p.q){showQ(p);if(!p.seen){p.seen=true;ST.asked++}if(p.q.fixed&&!p.read){p.read=true;readQ(p)}}
+    else if(p.sort)showQ(p)}
+  else if(k==='qend'||k==='sortend'){showQ(null);pl.cp=[p.x,p.y,p.z]}
+  else if(k==='pad'){pl.vy=p.boost;pl.g=null;sfx('pad');if(p.msg)toast(p.msg,'good')}
+  else if(k==='fake'){p.gone=true;p.m.visible=false;sfx('bad');toast('Not "'+p.lab+'". '+(p.why||''),'bad',4600)}
+  else if(k==='good'&&!p.done){p.done=true;sfx('item')}
+  else if(k==='wrong'){p.fall=true;p.vy=0;sfx('bad');miss(p.q);wrongNow.add(p.q.id);toast('Not that one. '+p.q.why,'bad',5200)}
+  else if(k==='right'&&!p.done){p.done=true;sfx('ok');if(!wrongNow.has(p.q.id)){ST.first++;unmiss(p.q)}toast('Correct! '+p.q.why,'good',4200)}
+  else if(k==='portal')stageDone();
+  if(p.say&&!p.said){p.said=true;toast(p.say,'good',4200)}}
+function update(dt){
+  t+=dt;
+  for(const p of plats){
+    if(p.mv){const ox=p.x,oz=p.z,m=p.mv;
+      if(m.ax==='x')p.x=p.bx+Math.sin(t*m.spd+m.ph)*m.amp;else if(m.ax==='z')p.z=p.bz+Math.sin(t*m.spd+m.ph)*m.amp;
+      else if(m.ax==='y')p.y=p.by+Math.sin(t*m.spd+m.ph)*m.amp;
+      else{p.x=m.cx+Math.cos(t*m.spd+m.ph)*m.r;p.z=m.cz+Math.sin(t*m.spd+m.ph)*m.r}
+      p.m.position.set(p.x,p.y-(p.th||1)/2,p.z);if(pl.g===p){pl.x+=p.x-ox;pl.z+=p.z-oz;if(m.ax==='y')pl.y=p.y}}
+    if(p.pulse){const s=p.pulse.min+(p.pulse.max-p.pulse.min)*(.5+.5*Math.sin(t*p.pulse.spd+p.pulse.ph));p.w=p.bw*s;p.d=p.bd*s;p.m.scale.set(s,1,s)}
+    if(p.blink){const ph=(t+p.blink.ph)%p.blink.per;p.solid=ph<p.blink.on;p.m.material.opacity=p.solid?(ph>p.blink.on-.6?.6:1):.18}
+    if(p.fall){p.vy-=30*dt;p.m.position.y+=p.vy*dt}}
+  for(const k of kills){if(k.mv){k.x=k.bx+Math.sin(t*k.mv.spd+k.mv.ph)*k.mv.amp;k.m.position.x=k.x}}
+  for(const d of deco){if(d.spin)d.m.rotation.y+=d.spin*dt;if(d.spinZ)d.m.rotation.z+=d.spinZ*dt;if(d.rise!==undefined)d.m.position.y=d.rise+1+((t*1.5+d.ph)%6);
+    if(d.orbit){const o=d.orbit;d.m.position.set(o.cx+Math.cos(t*o.spd+o.ph)*o.r,o.cy+Math.sin(t*o.spd+o.ph)*o.r*(o.tilt||0),o.cz+Math.sin(t*o.spd+o.ph)*o.r)}}
+  const K=keys,f=(K.w||K.arrowup?1:0)-(K.s||K.arrowdown?1:0),s=(K.d?1:0)-(K.a?1:0);
+  yaw+=((K.arrowleft||K.q?1:0)-(K.arrowright||K.e?1:0))*1.9*dt;
+  let mx=-Math.sin(yaw)*f+Math.cos(yaw)*s,mz=-Math.cos(yaw)*f-Math.sin(yaw)*s;const ml=Math.hypot(mx,mz);
+  if(ml>0){mx/=ml;mz/=ml;pl.x+=mx*9.5*dt;pl.z+=mz*9.5*dt;pl.face=Math.atan2(-mx,-mz)}
+  pl.coy-=dt;
+  if(jumpQ&&(pl.g||pl.coy>0)){pl.vy=13.5;pl.g=null;pl.coy=0;sfx('jump')}jumpQ=false;
+  pl.vy-=32*dt;const oy=pl.y;pl.y+=pl.vy*dt;
+  let ground=null;
+  if(pl.vy<=0)for(const p of plats){if(p.fall||p.gone||!p.solid)continue;
+    if(Math.abs(pl.x-p.x)<p.w/2+.35&&Math.abs(pl.z-p.z)<p.d/2+.35&&oy>=p.y-.3&&pl.y<=p.y){pl.y=p.y;pl.vy=0;ground=p;break}}
+  if(ground){pl.coy=.12;if(ground!==pl.g){pl.g=ground;onLand(ground)}}else pl.g=null;
+  if(state!=='play')return;
+  for(const g of gates){if(!g.open&&pl.z<g.z+.8&&pl.z>g.z-6){pl.z=g.z+.8;if(Math.abs(pl.x)<g.w/2+1&&pl.g)tryGate(g)}}
+  for(const k of kills){if(Math.abs(pl.x-k.x)<k.w/2+.35&&Math.abs(pl.z-k.z)<k.d/2+.35&&pl.y<k.y+k.h/2&&pl.y+2>k.y-k.h/2){sfx('bad');respawn(k.msg||(k.text?'Hit by '+k.text+'. Jump over the red bars.':'Jump over the red bars.'));break}}
+  for(const it of items){if(it.att){it.x=it.att.x+it.ox;it.z=it.att.z+it.oz;it.y=it.att.y+it.oy;it.m.position.x=it.x;it.m.position.z=it.z}
+    if(it.got)continue;it.m.position.y=it.y+Math.sin(t*3+it.x)*.25;it.lab.quaternion.copy(camera.quaternion);
+    const dx=pl.x-it.x,dy=pl.y+1-it.y,dz=pl.z-it.z;if(dx*dx+dy*dy+dz*dz<5.6){it.got=true;it.m.visible=false;counts[it.key]=(counts[it.key]||0)+1;sfx('item');hud()}}
+  if(pl.y<pl.cp[1]-28)respawn();
+  av.position.set(pl.x,pl.y,pl.z);av.rotation.y+=(((pl.face-av.rotation.y+Math.PI*3)%(Math.PI*2))-Math.PI)*Math.min(1,dt*14);
+  const sw=ml>0&&pl.g?Math.sin(t*13)*.7:0;legs[0].rotation.x=sw;legs[1].rotation.x=-sw;arms[0].rotation.x=-sw;arms[1].rotation.x=sw;
+}
+function cam(){const D=11.5,H=6.8;camera.position.set(pl.x+Math.sin(yaw)*D,pl.y+H,pl.z+Math.cos(yaw)*D);camera.lookAt(pl.x,pl.y+2,pl.z)}
+
+/* ---------- question cards (gates and review) ---------- */
+let modalPick=null;const seenPre=new Set();
+function preOf(q){if(!q.pre)return '';if(seenPre.has(q.pre))return q.pre;seenPre.add(q.pre);return q.pre.replace('<details class="sc">','<details class="sc" open>')}
+function runQuiz(qs,title,count,done){
+  let queue=qs.slice();const total=queue.length,seen=new Set();let solved=0;
+  state='modal';keys={};$('#modal').hidden=false;next();
+  function mark(q,ok){if(count&&!seen.has(q)){ST.asked++;if(ok)ST.first++}
+    if(ok){solved++;if(!seen.has(q)||!count)unmiss(q)}else{if(count)miss(q);queue.push(q)}seen.add(q)}
+  function next(){
+    if(!queue.length){$('#modal').hidden=true;state='play';modalPick=null;done();return}
+    const q=queue.shift(),head=`<p class="tag">${title} · ${solved} of ${total} done${seen.has(q)?' · second chance':''}${q.tag?' · '+q.tag:''}${q.rf?'<span class="rf">on your reflection list</span>':''}</p>${preOf(q)}`;
+    if(q.w){modalPick=null;
+      $('#mcard').innerHTML=head+`<h3 class="qh">${q.q}</h3><textarea id="wr" rows="4" placeholder="Write your answer the way you would on the test, then check it."></textarea><button class="btn" id="rev2">Check my answer</button><div id="fb"></div>`;
+      $('#wr').focus();
+      $('#rev2').onclick=()=>{$('#rev2').hidden=true;$('#fb').innerHTML=`<div class="why"><b style="color:var(--sun)">A full-credit answer includes:</b><ul style="margin:6px 0 0;padding-left:20px">${q.pts.map(x=>`<li>${x}</li>`).join('')}</ul></div><div class="row" style="margin-top:12px"><button class="btn" id="wy">I had all of these</button><button class="btn alt" id="wn">I missed some</button></div>`;
+        $('#wy').onclick=()=>{mark(q,true);sfx('ok');next()};$('#wn').onclick=()=>{mark(q,false);next()}};
+      return}
+    const ci=q.c||0,ol=q.a.map((x,i)=>({x,ok:q.multi?q.c.includes(i):i===ci})),opts=(q.fixed||q.multi)?ol:shuffle(ol);
+    $('#mcard').innerHTML=head+`<h3 class="qh">${q.q}</h3>${opts.map((o,i)=>`<button class="opt" data-ok="${o.ok?1:0}"><kbd>${i+1}</kbd><span>${q.multi||q.fixed?'<b style="color:var(--sun)">'+'ABCDE'[i]+'.</b> ':''}${o.x}</span></button>`).join('')}${q.multi?'<button class="btn" id="sub" style="margin-top:12px">Submit my choices</button>':''}<div id="fb"></div>`;
+    const bs=[...document.querySelectorAll('#mcard .opt')];let ans_=false;
+    const finish=ok=>{ans_=true;bs.forEach(x=>{x.disabled=true;if(x.dataset.ok==='1')x.classList.add('right');else if(x.classList.contains('sel'))x.classList.add('wrong')});sfx(ok?'ok':'bad');mark(q,ok);
+      if($('#sub'))$('#sub').hidden=true;
+      $('#fb').innerHTML=`<div class="why"><b style="color:${ok?'var(--leaf)':'var(--pink)'}">${ok?'Correct!':'Not quite. This one comes back.'}</b> ${q.why}</div><button class="btn" id="nx" style="margin-top:12px">Next</button>`;
+      $('#nx').onclick=next;$('#nx').focus()};
+    if(q.multi){bs.forEach(b=>b.onclick=()=>{if(!ans_)b.classList.toggle('sel')});
+      $('#sub').onclick=()=>{if(ans_)return;finish(bs.every(b=>(b.dataset.ok==='1')===b.classList.contains('sel')))};
+      modalPick=n=>{if(!ans_&&bs[n])bs[n].click()}}
+    else{const pick=b=>{if(ans_)return;b.classList.add('sel');finish(b.dataset.ok==='1')};
+      bs.forEach(b=>b.onclick=()=>pick(b));modalPick=n=>{if(!ans_&&bs[n])pick(bs[n])}}}
+}
+function tryGate(g){
+  if(state!=='play'||t<g.cool)return;
+  if(g.need&&(counts[g.need.key]||0)<g.need.n){g.cool=t+2.5;toast('This gate needs '+(g.need.n-(counts[g.need.key]||0))+' more '+g.need.name+'. Go back and collect them.','bad');return}
+  runQuiz(g.qs,'Gate',true,()=>{g.open=true;g.m.visible=false;sfx('ok');toast('Gate open!','good',1800)})}
+
+/* ---------- flow ---------- */
+const starStr=n=>'<span class="stars">'+'★'.repeat(n)+'<i>'+'★'.repeat(3-n)+'</i></span>';
+function stageDone(){
+  if(state!=='play')return;state='end';sfx('win');showQ(null);
+  const pct=ST.asked?ST.first/ST.asked:1,stars=pct>=.9?3:pct>=.7?2:1,last=cur===STAGES.length-1;
+  SAVE.stars[curDef.id]=Math.max(SAVE.stars[curDef.id]||0,stars);SAVE.last=last?0:cur+1;persist();
+  const sec=Math.round((performance.now()-ST.t0)/1000);
+  $('#ecard').innerHTML=`<p class="tag">Stage ${cur+1} of ${STAGES.length} · ${curDef.unit}</p><h2 style="color:var(--sun);font-size:1.9rem">${last?'Semester complete!':curDef.name+' cleared'}</h2><div style="font-size:2rem">${starStr(stars)}</div>
+  <p>${ST.first} of ${ST.asked} questions right on the first try · ${ST.falls} falls · ${Math.floor(sec/60)}m ${sec%60}s</p>
+  ${ST.missed.length?`<p class="tag">Go back over these before the final</p>${ST.missed.map(q=>`<div class="why"><b>${q.q}</b><br><span style="color:var(--leaf);font-weight:800">${ans(q)}</span>${q.why?'<br>'+q.why:''}</div>`).join('')}`:'<p>No missed questions in this stage.</p>'}
+  <div class="row" style="margin-top:16px">${last?'':'<button class="btn" id="nxs">Next stage</button>'}<button class="btn alt" id="again">Replay this stage</button><button class="btn alt" id="pick">All stages</button>${last&&SAVE.missed.filter(id=>Q[id]).length?'<button class="btn" id="rvw">Review every question I missed</button>':''}</div>`;
+  $('#end').hidden=false;
+  if(!last){$('#nxs').onclick=()=>go(cur+1);$('#nxs').focus()}
+  $('#again').onclick=()=>go(cur);$('#pick').onclick=menu;if($('#rvw'))$('#rvw').onclick=()=>{$('#end').hidden=true;stopSong();AU.token++;review()}}
+function go(i){const f=$('#fade');f.style.opacity=1;setTimeout(()=>{loadStage(i);f.style.opacity=0},260)}
+function menu(){state='menu';stopSong();AU.token++;$('#lyric').hidden=true;showQ(null);$('#end').hidden=true;$('#modal').hidden=true;drawMenu();$('#start').hidden=false}
+function drawMenu(){
+  const units=[];STAGES.forEach((s,i)=>{let u=units.find(x=>x.name===s.unit);if(!u){u={name:s.unit,list:[]};units.push(u)}u.list.push([s,i])});
+  $('#stglist').innerHTML=units.map(u=>`<div class="unit"><h3>${u.name}</h3><div class="stg">${u.list.map(([s,i])=>`<button data-i="${i}"><span><b style="color:var(--sun)">${i+1}.</b> ${s.name}</span><small>${s.sub}</small>${starStr(SAVE.stars[s.id]||0)}</button>`).join('')}</div></div>`).join('');
+  document.querySelectorAll('#stglist button').forEach(b=>b.onclick=()=>{auInit();go(+b.dataset.i)});
+  const c=$('#cont');c.hidden=!(SAVE.last>0&&SAVE.last<STAGES.length);if(!c.hidden)c.textContent='Continue at Stage '+(SAVE.last+1);
+  const mq=SAVE.missed.filter(id=>Q[id]);const r=$('#rev');r.hidden=!mq.length;r.textContent='Review my '+mq.length+' missed question'+(mq.length===1?'':'s')}
+function review(){const qs=shuffle(SAVE.missed.filter(id=>Q[id]).map(id=>Q[id]));if(!qs.length)return;auInit();
+  $('#start').hidden=true;runQuiz(qs,'Review',false,()=>{menu()})}
+function lyricsCard(){const c=AU.cur;if(!c)return;const prev=state;state='modal';keys={};
+  let h='',secn='';c.meta.lines.forEach(l=>{if(l.sec!==secn){secn=l.sec;h+=`<h3>${secn==='hook'?'Hook':'Verse'}</h3>`}h+=`<p>${pretty(l.text)}</p>`});
+  $('#mcard').innerHTML=`<p class="tag">${curDef.unit} · lyrics</p><h2 style="color:var(--sun)">${c.meta.title}</h2><div class="ly">${h}</div><button class="btn" id="rd" style="margin-top:12px">Back to the game</button>`;
+  $('#modal').hidden=false;$('#rd').onclick=()=>{$('#modal').hidden=true;state=prev==='modal'?'play':prev};$('#rd').focus()}
+
+function init(){
+  if(!window.THREE){$('#warn').hidden=false;$('#warn').textContent='The 3D engine could not load. Check your internet connection and reload.';drawMenu();return}
+  try{scene=new THREE.Scene();scene.background=new THREE.Color(0x12082e);scene.fog=new THREE.Fog(0x12082e,55,200);
+    camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,420);
+    renderer=new THREE.WebGLRenderer({canvas:$('#c'),antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.setSize(innerWidth,innerHeight,false);
+  }catch(e){$('#warn').hidden=false;$('#warn').textContent='Your browser could not start 3D graphics (WebGL). Try Chrome on a computer.';drawMenu();return}
+  scene.add(new THREE.HemisphereLight(0xffffff,0x40308a,.95));const dl=new THREE.DirectionalLight(0xffffff,.7);dl.position.set(30,60,40);scene.add(dl);
+  avatar();drawMenu();
+  // a small backdrop behind the menu
+  cur=0;curDef=STAGES[0];clearWorld();cz=6;cy=0;SC=curDef.col;scene.background.set(curDef.bg);scene.fog.color.set(curDef.bg);curDef.build();scenery(1);cur=-1;
+  pl.x=0;pl.y=0;pl.z=2;av.position.set(0,0,2);
+  $('#play').onclick=()=>{auInit();go(0)};$('#cont').onclick=()=>{auInit();go(SAVE.last)};$('#rev').onclick=review;
+  addEventListener('keydown',e=>{const k=e.key.toLowerCase();
+    if(e.target&&(e.target.tagName==='TEXTAREA'||e.target.tagName==='INPUT'))return;
+    if(state==='modal'){const n='12345'.indexOf(e.key);if(n>=0&&modalPick)modalPick(n);return}
+    if(state!=='play')return;
+    if(k===' '||k.startsWith('arrow'))e.preventDefault();
+    if(k===' '){if(!e.repeat)jumpQ=true}else if(k==='r')restartSong();else if(k==='m')$('#bMus').click();else if(k==='v')$('#bVox').click();
+    else if(k==='t'){if(activeQ&&activeQ.q&&activeQ.q.fixed)readQ(activeQ)}else keys[k]=true});
+  addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
+  addEventListener('blur',()=>{keys={}});
+  let drag=null;const c=$('#c');
+  c.addEventListener('pointerdown',e=>{drag=e.clientX});addEventListener('pointerup',()=>drag=null);
+  addEventListener('pointermove',e=>{if(drag!==null){yaw-=(e.clientX-drag)*.006;drag=e.clientX}});
+  addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight,false)});
+  const ramp=(g,v)=>{if(AU.ctx)g.gain.setTargetAtTime(v,AU.ctx.currentTime,.05)};
+  $('#bMus').onclick=e=>{AU.music=!AU.music;e.target.textContent='Beat: '+(AU.music?'on':'off');e.target.classList.toggle('off',!AU.music);auInit();if(AU.gM)ramp(AU.gM,AU.music?.5:0);e.target.blur()};
+  $('#bVox').onclick=e=>{AU.vox=!AU.vox;e.target.textContent='Vocals: '+(AU.vox?'on':'off');e.target.classList.toggle('off',!AU.vox);auInit();if(AU.gV)ramp(AU.gV,AU.vox?1:0);kLine=-9;e.target.blur()};
+  $('#bLyr').onclick=e=>{if(state==='play')lyricsCard();e.target.blur()};
+  $('#bMenu').onclick=e=>{menu();e.target.blur()};
+  let last=performance.now();
+  (function loop(now){requestAnimationFrame(loop);const dt=Math.min(.033,(now-last)/1000);last=now;
+    if(state==='play'){let n=2;while(n--&&state==='play')update(dt/2)}
+    if(state==='menu'){yaw=Math.sin(now/5000)*.5}
+    cam();karaoke();renderer.render(scene,camera)})(last);
+}
+
+/* ================= STAGES ================= */
+const PADSIGN={bg:'#ffd23f',fg:'#160b3a',bd:'#fff'};
+function padTo(labelText,msg,rise){const p=add(6,5,3,{c:0xffd23f,kind:'pad',boost:26,msg});
+  sign(labelText+'\nJump on and hold W',0,cy+5,p.z-2.6,5.4,1.9,Object.assign({ry:0},PADSIGN));add(12,12,1,{dy:rise||8,kind:'cp'});return p}
+function ring(R,n,color,spd,labelText){const ccz=cz-2-R-2.25,out=[];
+  for(let k=0;k<n;k++){const q=plat(0,cy,ccz,4.5,4.5,color,{mv:{ax:'o',cx:0,cz:ccz,r:R,spd:spd||.5,ph:Math.PI/2+k*2*Math.PI/n}});if(labelText)tag(q,labelText,{w:2.2,h:1});out.push(q)}
+  cz=ccz-R-2.25;return {ccz,out}}
+function steps(list,o={}){return list.map((s,i)=>{const p=add(s.w||o.w||4.5,s.d||o.d||4.5,s.gap||o.gap||3,{dy:s.dy||0,x:s.x||0,c:s.c!==undefined?s.c:o.c});if(s.t)tag(p,s.t,{w:s.tw,h:s.th});return p})}
+function finalTower(qs){qs.forEach(q=>qjump(q,1.2))}
+
+const STAGES=[
+/* ---------------- Unit 1 ---------------- */
+{id:'lab',song:'lab',unit:'Unit 1 · How to be a biologist',name:'The Lab',sub:'Experiments, variables and data',col:0x3ddc84,bg:0x16284a,deco:[0x24457a,0x3ad6ff,0x2fbf8f],
+ build(){
+  startPad();
+  side('EVERY EXPERIMENT\nIndependent variable: what you change\nDependent variable: what you measure\nConstants: kept the same\nControl group: the baseline, no treatment',1,9.5,4.6,{fs:24});
+  add(5,5,3);add(5,5,3.5,{x:3.5,dy:1});add(5,5,3.5,{x:-2,dy:1});
+  sortRun('Step only on QUANTITATIVE data',[[['45 chirps',1],['high-pitched',0,'That is a quality, not a number. It is qualitative.']],[['smells sweet',0,'A description is qualitative.'],['12 cm tall',1]],[['bright green',0,'Color is qualitative.'],['30 °C',1],['feels rough',0,'Texture is qualitative.']],[['3 trials',1],['looks healthy',0,'That is an inference, not a measurement.']]]);
+  qjump(Q.lab_iv);
+  side('CRICKET DATA\nAverage chirps in 14 seconds\n50 °F: 10 · 70 °F: 30 · 90 °F: 50\nAs temperature rises, chirp rate rises',-1,9,3.8,{fs:24});
+  let b=add(4.6,4.6,3,{dy:1,c:0x3ad6ff,th:1.5});tag(b,'50 °F\n10 chirps');
+  b=add(4.6,4.6,3,{dy:2,c:0xffd23f,th:3.5});tag(b,'70 °F\n30 chirps');
+  b=add(4.6,4.6,3,{dy:2,c:0xff9f1c,th:5.5});tag(b,'90 °F\n50 chirps');
+  add(10,5,3);
+  qjump(Q.lab_inf);qjump(Q.lab_qual);
+  gate([Q.lab_theory,Q.lab_metab,Q.lab_graph,Q.lab_vars]);
+  add(12,6,0);
+  side('GRAPHS\nLine graph: change across numbers or time\nBar graph: compare categories\nCircle graph: parts of a whole',1,9,3.6,{fs:24});
+  side('Jump over the mistakes that ruin an experiment',-1,7,2.2,{dz:14});
+  hazard([['BIAS'],['NO CONTROL'],['ONE TRIAL']]);
+  qjump(Q.lab_ctrl);qjump(Q.lab_const);
+  gate([Q.lab_rq,Q.lab_evid,Q.lab_pie,Q.lab_noctrl,Q.lab_cer]);
+  portal()}},
+/* ---------------- Unit 2 ---------------- */
+{id:'bio',song:'bio',unit:'Unit 2 · Matter and energy in ecosystems',name:'Biosphere',sub:'Levels, factors and climate',col:0x2fbf8f,bg:0x2a7fb8,deco:[0x1f9d55,0xffffff,0x3ddc84],
+ build(){
+  startPad();
+  side('LEVELS OF ORGANIZATION\nClimb from one organism up to the whole biosphere',1,8.5,2.8,{});
+  const lv=[['ORGANISM','one living thing'],['POPULATION','one species, one area'],['COMMUNITY','all the species there'],['ECOSYSTEM','community + nonliving parts'],['BIOME','similar ecosystems'],['BIOSPHERE','all life on Earth']];
+  lv.forEach((l,i)=>{const p=add(4+i*.9,4.2,2.8,{dy:1,c:[0x8fe3b0,0x6fd99a,0x4fcf84,0x3ddc84,0x2fbf8f,0x1f9d55][i]});tag(p,l[0]+'\n'+l[1],{w:4.3,h:1.5})});
+  add(10,5,3);
+  qjump(Q.bio_comm);
+  sortRun('Step only on ABIOTIC (nonliving) factors',[[['sunlight',1],['bacteria',0,'Bacteria are alive: biotic.']],[['fiddler crab',0,'A crab is alive: biotic.'],['water salinity',1]],[['temperature',1],['fungus',0,'Fungi are alive: biotic.'],['cordgrass',0,'A plant is alive: biotic.']],[['mud depth',1],['algae',0,'Algae are alive: biotic.']]]);
+  gate([Q.bio_order,Q.bio_eco,Q.bio_ab]);
+  add(12,6,0);
+  side('WINDWARD SIDE\nMoist air rises up the mountain, cools, and the rain falls here',-1,8.5,3.2,{});
+  mesh(new THREE.ConeGeometry(20,30,5),0x6b7a8f,-30,cy+4,cz-34);mesh(new THREE.ConeGeometry(7,9,5),0xffffff,-30,cy+16,cz-34);
+  steps([{dy:1.6,c:0x1f9d55},{dy:1.6,x:2,c:0x2fbf5f},{dy:1.6,c:0x3ddc84},{dy:1.6,x:-2,c:0x6fe39a},{dy:1,w:7,d:5,c:0xffffff,t:'PEAK'},{dy:-1.6,x:2,c:0xd9b77a},{dy:-1.6,c:0xcfa765},{dy:-1.6,x:-2,c:0xc49a55},{dy:-1.6,c:0xb98c48}]);
+  side('LEEWARD SIDE\nDry air sinks and warms. This dry zone is the RAIN SHADOW',1,8.5,3.2,{dz:2});
+  add(10,5,3,{c:0xb98c48});
+  qjump(Q.bio_gh);qjump(Q.bio_lat);
+  side('CLIMATE IS SHAPED BY\nLatitude (angle of sunlight)\nGreenhouse gases trapping heat\nOcean currents and winds\nMountains',1,8.5,4.2,{fs:26});
+  gate([Q.bio_rain,Q.bio_cur,Q.bio_w]);
+  portal()}},
+{id:'web',song:'web',unit:'Unit 2 · Matter and energy in ecosystems',name:'Food Web',sub:'Producers, consumers and the 10% rule',col:0xffb347,bg:0x3a1f5c,deco:[0xff9f1c,0x7a3fa8,0xffd23f],
+ build(){
+  startPad();
+  side('PRODUCERS make their own food\nPhotosynthesis: light energy\nChemosynthesis: chemical energy (deep-sea vent bacteria)',1,9,3.6,{fs:25});
+  sortRun('Step only on PRODUCERS',[[['grass',1],['mushroom',0,'Fungi are decomposers, not producers.']],[['snail',0,'A snail is a consumer (herbivore).'],['algae',1]],[['hawk',0,'A hawk is a consumer (carnivore).'],['cordgrass',1],['earthworm',0,'An earthworm is a detritivore.']],[['phytoplankton',1],['vulture',0,'A vulture is a scavenger.']]]);
+  qjump(Q.web_chemo);
+  side('ENERGY PYRAMID\nOnly about 10% of the energy moves up each level.\nCollect the energy at every level.',-1,9,3.4,{dz:10});
+  [['PRODUCERS\ncordgrass','65,000 kJ',16,0x2fbf5f],['PRIMARY CONSUMERS\nsnails','6,500 kJ',12,0xffd23f],['SECONDARY CONSUMERS\nblue crabs','650 kJ',8,0xff9f1c],['TERTIARY CONSUMERS\nherons','65 kJ',5,0xff4f9a]].forEach((r,i)=>{
+    const p=add(r[2],6,i?1:3,{dy:i?2:0,c:r[3],th:i?2.5:1});tag(p,r[0],{w:Math.min(r[2],5),h:1.5,up:1.3});item(r[1],0xffffff,'energy',p.x+(i%2?-1.6:1.6),cy+1.6,p.z+.5)});
+  add(10,5,3);
+  qjump(Q.web_ten);
+  gate([Q.web_detr,Q.web_web,Q.web_biomass,Q.web_wchem],{key:'energy',n:4,name:'energy orbs from the pyramid',short:'energy'});
+  add(12,6,0);
+  side('A FOOD CHAIN is one path of energy.\nRide it from producer to top predator.',1,8.5,2.8,{});
+  ['GRASS','GRASSHOPPER','FROG','SNAKE','HAWK'].forEach((n,i)=>{const p=add(5.5,4.5,3,{c:[0x2fbf5f,0xb5e655,0x3ddc84,0xffb347,0xff7a59][i],mv:{ax:'x',amp:3,spd:1,ph:i*1.4}});tag(p,n,{h:1})});
+  add(10,5,3);
+  qjump(Q.web_decomp);qjump(Q.web_para);
+  side('SYMBIOSIS\nMutualism: both benefit\nCommensalism: one benefits, one unaffected\nParasitism: one benefits, one harmed',-1,9,3.8,{fs:25});
+  gate([Q.web_niche,Q.web_excl,Q.web_comm,Q.web_rel,Q.web_w10]);
+  portal()}},
+{id:'pop',song:'pop',unit:'Unit 2 · Matter and energy in ecosystems',name:'Population Peak',sub:'Growth, succession and biodiversity',col:0x3ad6ff,bg:0x0f3a4a,deco:[0x1f6f8f,0x3ad6ff,0x2fbf8f],
+ build(){
+  startPad();
+  side('EXPONENTIAL GROWTH\nUnlimited resources: the J-curve gets steeper and steeper',1,8.5,3,{});
+  steps([{dy:.3},{dy:.6},{dy:1},{dy:1.5},{dy:2.1,t:'J-CURVE'}],{c:0xff9f1c,gap:2.8});
+  side('LOGISTIC GROWTH\nResources run short: growth slows, then stops. The S-curve levels off.',-1,8.5,3.2,{dz:10});
+  steps([{dy:1.3},{dy:.7},{dy:.3}],{c:0x3ad6ff,gap:2.8});
+  let p=add(10,12,2.8,{c:0xffd23f});tag(p,'CARRYING CAPACITY\nthe most the environment can support',{w:8,h:1.8});
+  qjump(Q.pop_exp);qjump(Q.pop_s);
+  sortRun('Step only on things that make a population GROW',[[['births',1],['deaths',0,'Deaths shrink a population.']],[['emigration',0,'Emigration means leaving, so the population shrinks.'],['immigration',1]],[['more food',1],['disease',0,'Disease is a limiting factor.'],['new predator',0,'Predators are a limiting factor.']]]);
+  qjump(Q.pop_k);
+  gate([Q.pop_phase,Q.pop_neg,Q.pop_pos,Q.pop_wk]);
+  add(12,6,0);
+  side('PRIMARY SUCCESSION\nStarts with no soil. Pioneer species such as lichens arrive first.',1,8.5,3,{});
+  steps([{t:'BARE ROCK',c:0x8a8f99},{t:'LICHENS\npioneer species',x:2.5,c:0xa9b58a},{t:'MOSSES',x:-1.5,c:0x8fc46a},{t:'GRASSES',x:2,c:0x5fcf5a},{t:'SHRUBS',x:-2,c:0x3daf4a},{t:'FOREST',c:0x1f8a3a}],{gap:3});
+  side('SECONDARY SUCCESSION\nAfter a fire or storm the soil remains, so regrowth is faster',-1,8.5,3,{dz:4});
+  add(10,5,3);
+  qjump(Q.pop_prim);
+  side('Limiting factors keep a population in check',1,7,2.2,{dz:14});
+  hazard([['DROUGHT'],['DISEASE'],['PREDATORS']]);
+  gate([Q.pop_bio,Q.pop_res,Q.pop_key,Q.pop_sec,Q.pop_dis,Q.pop_wsucc]);
+  portal()}},
+/* ---------------- Unit 3 ---------------- */
+{id:'atom',song:'atom',unit:'Unit 3 · The building blocks of life',name:'Atom Smasher',sub:'Atoms, isotopes and bonds',col:0xb98cff,bg:0x1a0f3f,deco:[0x5b47a8,0xff4f9a,0x3ad6ff],
+ build(){
+  startPad();
+  side('INSIDE AN ATOM\nProton: + charge, in the nucleus, mass 1\nNeutron: no charge, in the nucleus, mass 1\nElectron: − charge, outside the nucleus, almost no mass',1,10,4.2,{fs:24});
+  add(6,5,3);
+  side('Ride an electron around the nucleus',-1,7,2,{dz:10});
+  const r=ring(8,4,0x3ad6ff,.5,'e⁻');
+  const nuc=mesh(new THREE.SphereGeometry(3.2,18,14),0xff4f9a,0,cy+1,r.ccz);deco.push({m:nuc,spin:.4});
+  sign('NUCLEUS\n6 protons + 6 neutrons = carbon-12',0,cy+6.5,r.ccz,7.5,2.2,{ry:0});
+  add(10,6,2);
+  qjump(Q.atom_mass);
+  sortRun('CARBON-14 (atomic number 6): step only on TRUE statements',[[['6 protons',1],['14 protons',0,'14 is the mass number. Every carbon atom has 6 protons.']],[['6 neutrons',0,'That is carbon-12. Carbon-14 has 14 − 6 = 8 neutrons.'],['8 neutrons',1]],[['6 electrons',1],['8 electrons',0,'A neutral atom has as many electrons as protons: 6.']],[['a new element',0,'Same protons means it is still carbon.'],['same chemistry as carbon-12',1]]]);
+  qjump(Q.atom_iso);
+  gate([Q.atom_e,Q.atom_num,Q.atom_n,Q.atom_w]);
+  add(12,6,0);
+  side('IONIC BOND\nSodium gives an electron to chlorine.\nNa⁺ and Cl⁻ attract each other.',1,8.5,3.2,{});
+  let p=add(6,5,8.5,{c:0xffd23f,mv:{ax:'z',amp:6,spd:.9,ph:1.57}});tag(p,'electron transfer',{w:5,h:1});
+  add(10,5,8.5);
+  side('COVALENT BOND\nAtoms SHARE electrons. These bonds hold molecules together.',-1,8.5,3,{dz:2});
+  qjump(Q.atom_cov);qjump(Q.atom_ion);
+  gate([Q.atom_chem,Q.atom_val,Q.atom_vdw,Q.atom_mol,Q.atom_use,Q.atom_wion]);
+  portal()}},
+{id:'water',song:'water',unit:'Unit 3 · The building blocks of life',name:'Water World',sub:'Polarity, solutions and pH',col:0x3ad6ff,bg:0x0b2f66,deco:[0x1f5fa8,0x3ad6ff,0x9fdcff],
+ build(){
+  startPad();
+  side('WATER IS POLAR\nOxygen pulls electrons closer: the O end is slightly negative, the H ends slightly positive.\nHydrogen bonds form BETWEEN neighboring molecules.',1,10,4.2,{fs:24});
+  add(6,5,3);
+  qjump(Q.wat_hb);
+  side('CAPILLARY ACTION\nAdhesion pulls water up the walls of the tube.\nCohesion pulls the rest of the water along.\nRide the water up!',-1,9,3.8,{dz:8,fs:25});
+  const z0=cz;
+  add(5,5,3,{dy:2.5,c:0x9fdcff,mv:{ax:'y',amp:2.5,spd:.9,ph:-1.57}});
+  add(5,5,2.4,{dy:4,c:0x7fcfff,mv:{ax:'y',amp:2.5,spd:.9,ph:1.57}});
+  add(5,5,2.4,{dy:4,c:0x9fdcff,mv:{ax:'y',amp:2.5,spd:.9,ph:-1.57}});
+  {const len=z0-cz;box(.5,18,len,0xbfe9ff,-4,cy-2,(cz+z0)/2,.2);box(.5,18,len,0xbfe9ff,4,cy-2,(cz+z0)/2,.2)}
+  add(10,6,2.4,{dy:2.5});
+  qjump(Q.wat_cap);qjump(Q.wat_coh);
+  gate([Q.wat_pol,Q.wat_heat,Q.wat_adh,Q.wat_univ]);
+  add(12,6,0);
+  side('ACIDS\nForm H⁺ ions. pH below 7.\nLemon juice, vinegar, stomach acid',-1,8,3.2,{});
+  [[0,0xff3b3b],[2,0xff7a3b],[4,0xffb347],[6,0xffe14a],[7,0x3ddc84],[8,0x3ad6c0],[10,0x3a9bff],[12,0x5b6bff],[14,0x9b5cff]].forEach((r,i)=>{const p=add(3.7,3.7,2.2,{c:r[1],x:Math.sin(i*1.1)*1.6});tag(p,r[0]===7?'pH 7\nneutral':'pH '+r[0],{w:3,h:1.3})});
+  side('BASES\nForm OH⁻ ions. pH above 7.\nSoap, bleach, baking soda',1,8,3.2,{dz:2});
+  add(10,5,3);
+  sortRun('Step only on ACIDS (pH below 7)',[[['lemon juice',1],['soap',0,'Soap is a base, about pH 10.']],[['bleach',0,'Bleach is a strong base, about pH 13.'],['vinegar',1]],[['stomach acid',1],['pure water',0,'Pure water is neutral: pH 7.'],['baking soda',0,'Baking soda is a base, about pH 9.']]]);
+  qjump(Q.wat_sol);
+  gate([Q.wat_acid,Q.wat_ph,Q.wat_susp,Q.wat_w]);
+  portal()}},
+{id:'macro',song:'macro',unit:'Unit 3 · The building blocks of life',name:'Macromolecule Factory',sub:'Carbs, lipids, proteins, nucleic acids',col:0xff9f1c,bg:0x3a1430,deco:[0x7a2f5a,0xff9f1c,0xffd23f],
+ build(){
+  startPad();
+  side('CARBON\n4 valence electrons = 4 covalent bonds.\nChains and rings of carbon are the backbone of every macromolecule.',1,9.5,3.8,{fs:25});
+  side('Monomers link together to build a POLYMER',-1,7.5,2.2,{dz:12});
+  for(let i=0;i<6;i++){const p=add(3.6,3.6,1.9,{c:i%2?0xffd23f:0xff9f1c,mv:{ax:'x',amp:2.2,spd:.9,ph:i*.7}});tag(p,'monomer',{w:3,h:.9})}
+  add(10,5,2.5);
+  qjump(Q.mac_aa);
+  sortRun('Step only on CARBOHYDRATES',[[['glucose',1],['lactase',0,'-ase means enzyme. Lactase is a protein.']],[['olive oil',0,'Oils are lipids.'],['starch',1]],[['cellulose',1],['hemoglobin',0,'Hemoglobin is a protein.'],['DNA',0,'DNA is a nucleic acid.']],[['trehalose',1],['wax',0,'Waxes are lipids.']]]);
+  qjump(Q.mac_tre);qjump(Q.mac_lip);
+  side('THE FOUR MACROMOLECULES\nCarbohydrates: monosaccharides · energy\nLipids: glycerol + fatty acids · storage, membranes\nProteins: amino acids · enzymes, transport, structure\nNucleic acids: nucleotides · genetic information',1,11,4.6,{fs:23});
+  gate([Q.mac_poly,Q.mac_sat,Q.mac_prim,Q.mac_quat,Q.mac_w]);
+  add(12,6,0);
+  // DNA helix decoration
+  for(let i=0;i<26;i++){const a=i*.55,y=cy+1+i*.55;[0,Math.PI].forEach((o,k)=>mesh(new THREE.SphereGeometry(.55,8,6),k?0x3ad6ff:0xff4f9a,-16+Math.cos(a+o)*2.4,y,cz-14+Math.sin(a+o)*2.4,{basic:1}))}
+  qjump(Q.mac_not);qjump(Q.mac_nuc);
+  side('PRACTICE TEST ZONE\nChapter 2 questions, same choices as your sheet',-1,8,2.6,{dz:-3,x:17});
+  qjump(Q.mac_cho,1.2);qjump(Q.mac_sug,1.2);
+  gate([Q.mac_use,Q.mac_back,Q.mac_val,Q.mac_glu,Q.mac_wc]);
+  portal()}},
+{id:'enzyme',song:'enzyme',unit:'Unit 3 · The building blocks of life',name:'Enzyme Engine',sub:'Chemical reactions and enzymes',col:0xff4f9a,bg:0x2a0f3a,deco:[0x7a1f6a,0xff4f9a,0xffd23f],
+ build(){
+  startPad();
+  side('CHEMICAL REACTIONS\nReactants → products\nBonds break and new bonds form.\nAtoms are rearranged, never created or destroyed.',1,9.5,4,{fs:25});
+  add(6,5,3);
+  qjump(Q.enz_alw);
+  side('ACTIVATION ENERGY\nThe energy needed to START a reaction.\nWithout an enzyme it is a big hill to climb.',-1,9,3.4,{dz:8});
+  steps([{dy:2.2,t:'no enzyme'},{dy:2.2,t:'big hill'},{dy:-2.2},{dy:-2.2}],{c:0x8f7fd6,gap:2.6});
+  add(10,5,3);
+  padTo('ENZYME PAD','An ENZYME lowers the activation energy, so the reaction goes fast!',8);
+  qjump(Q.enz_low);
+  sortRun('Step only on ENZYMES',[[['lactase',1],['lactose',0,'-ose means sugar. Lactose is a carbohydrate.']],[['sucrose',0,'-ose means sugar.'],['catalase',1]],[['amylase',1],['glucose',0,'Glucose is a sugar.'],['cellulose',0,'Cellulose is a carbohydrate.']],[['trehalose',0,'-ose means sugar.'],['rubisco',1]]]);
+  qjump(Q.enz_ase);
+  gate([Q.enz_prod,Q.enz_rel,Q.enz_act,Q.enz_wact]);
+  add(12,6,0);
+  side('LOCK AND KEY\nThe substrate fits the enzyme’s active site.\nHeat or a pH change DENATURES the enzyme: the shape is lost.',1,9.5,3.8,{fs:25});
+  side('Jump over what denatures an enzyme',-1,7,2.2,{dz:14});
+  hazard([['TOO HOT'],['pH TOO LOW'],['BOILING']]);
+  qjump(Q.enz_site);
+  side('PRACTICE TEST ZONE\nChapter 2 questions, same choices as your sheet',-1,8,2.6,{dz:-3,x:17});
+  qjump(Q.enz_law,1.2);qjump(Q.enz_src,1.2);
+  gate([Q.enz_reuse,Q.enz_den,Q.enz_sim,Q.enz_wlab]);
+  portal()}},
+{id:'cell',song:'cell',unit:'Unit 3 · The building blocks of life',name:'Cell City',sub:'Organelles and what they do',col:0x6fe39a,bg:0x123a3a,deco:[0x1f7a6a,0x6fe39a,0xb98cff],
+ build(){
+  startPad();
+  side('TWO KINDS OF CELLS\nProkaryotes: no nucleus (bacteria)\nEukaryotes: nucleus + organelles (plants, animals, fungi, protists)\nBoth have ribosomes, a cell membrane, cytoplasm and DNA',1,10.5,4.2,{fs:24});
+  add(6,5,3);
+  qjump(Q.cel_pro);
+  side('THE PROTEIN PATHWAY\nFollow a protein from its instructions to the cell membrane',-1,8.5,2.8,{dz:8});
+  let p=add(8,7,3,{c:0xb98cff});tag(p,'NUCLEUS\nholds the DNA instructions',{w:6,h:1.6});
+  const nu=mesh(new THREE.SphereGeometry(3,16,12),0x7a5cff,-9,cy+2,p.z,{op:.85});deco.push({m:nu,spin:.3});
+  p=add(3.6,3.6,3,{c:0xff4f9a,dy:.6});tag(p,'RIBOSOME\nbuilds the protein',{w:3.6,h:1.4});
+  [0,1,2].forEach(i=>{p=add(7,2.4,i?1.7:3,{c:0x3ad6ff,x:i%2?1.2:-1.2});if(i===1)tag(p,'ROUGH ER: folds and modifies it',{w:6.5,h:1})});
+  p=add(7,4.5,3,{c:0xffd23f,dy:.6});tag(p,'GOLGI\nsorts and packages',{w:5,h:1.4});
+  p=add(5,4.5,8.5,{c:0xffffff,mv:{ax:'z',amp:6,spd:.9,ph:1.57}});tag(p,'VESICLE',{w:3.4,h:1});
+  p=add(12,5,8.5,{c:0x6fe39a});tag(p,'CELL MEMBRANE: the vesicle ships the protein out',{w:9,h:1.1});
+  qjump(Q.cel_rib);qjump(Q.cel_lys);
+  gate([Q.cel_both,Q.cel_golgi,Q.cel_path,Q.cel_wp]);
+  add(12,6,0);
+  side('ENERGY ORGANELLES\nChloroplast: captures sunlight, makes sugar\nMitochondrion: turns food energy into ATP\nBoth have double membranes and their own DNA',1,10,4,{fs:24});
+  sortRun('Step only on parts PLANT cells have and ANIMAL cells do not',[[['chloroplast',1],['mitochondrion',0,'Both plant and animal cells have mitochondria.']],[['ribosome',0,'All cells have ribosomes.'],['cell wall',1]],[['large central vacuole',1],['nucleus',0,'Both have a nucleus.'],['cell membrane',0,'Every cell has a cell membrane.']]]);
+  qjump(Q.cel_mit);
+  side('Lysosomes are full of digestive enzymes. Do not get recycled!',-1,7.5,2.4,{dz:14});
+  hazard([['LYSOSOME'],['LYSOSOME']]);
+  gate([Q.cel_plant,Q.cel_wall,Q.cel_vac,Q.cel_same,Q.cel_w]);
+  portal()}},
+{id:'trans',song:'trans',unit:'Unit 3 · The building blocks of life',name:'Membrane Border',sub:'Diffusion, osmosis and active transport',col:0x3ad6c0,bg:0x0f2f4f,deco:[0x1f5f8f,0x3ad6c0,0xff9f1c],
+ build(){
+  startPad();
+  side('PASSIVE TRANSPORT: no energy, high → low\nDiffusion · facilitated diffusion · osmosis\nACTIVE TRANSPORT: uses ATP, low → high\nProtein pumps · endocytosis · exocytosis',1,10.5,4.2,{fs:24});
+  add(6,5,3);
+  qjump(Q.tr_osm);
+  side('HYPERTONIC SOLUTION\nMore solute outside. Water LEAVES the cell and it SHRINKS.',-1,8.5,3,{dz:8});
+  for(let i=0;i<4;i++)add(5,5,3,{c:0xff7a59,x:i%2?1.5:-1.5,pulse:{min:.5,max:1,spd:1.5,ph:i*1.6}});
+  let p=add(10,5,3,{c:0x3ddc84});tag(p,'ISOTONIC: equal, no net change',{w:8,h:1});
+  side('HYPOTONIC SOLUTION\nLess solute outside. Water ENTERS the cell and it SWELLS.',1,8.5,3,{dz:8});
+  for(let i=0;i<3;i++)add(4,4,3.4,{c:0x3a9bff,x:i%2?-1.5:1.5,pulse:{min:1,max:1.5,spd:1.3,ph:i*1.9}});
+  add(10,5,3.4);
+  qjump(Q.tr_hyper);
+  sortRun('Step only on PASSIVE transport',[[['diffusion',1],['protein pump',0,'Pumps use ATP: active transport.']],[['endocytosis',0,'Endocytosis uses energy: active transport.'],['osmosis',1]],[['facilitated diffusion',1],['exocytosis',0,'Exocytosis uses energy: active transport.']]]);
+  qjump(Q.tr_fac);
+  gate([Q.tr_dif,Q.tr_eq,Q.tr_pas,Q.tr_welo]);
+  add(12,6,0);
+  side('ACTIVE TRANSPORT\nPumping against the gradient costs energy. Grab 2 ATP, then use the protein pump.',1,9,3.2,{});
+  p=add(5,5,3,{x:-3});item('ATP',0xff9f1c,'atp',p.x,cy+1.6,p.z);
+  p=add(5,5,3,{x:3});item('ATP',0xff9f1c,'atp',p.x,cy+1.6,p.z);
+  padTo('PROTEIN PUMP','ACTIVE TRANSPORT: pumped from LOW to HIGH concentration. That costs ATP.',8);
+  qjump(Q.tr_act);
+  side('EXOCYTOSIS\nA vesicle fuses with the membrane and releases its contents outside the cell',-1,8.5,3,{});
+  p=add(5,4.5,8.5,{c:0xffffff,mv:{ax:'z',amp:6,spd:.9,ph:1.57}});tag(p,'VESICLE',{w:3.4,h:1});
+  add(10,5,8.5);
+  gate([Q.tr_exo,Q.tr_plant,Q.tr_iso,Q.tr_wsel],{key:'atp',n:2,name:'ATP (before the protein pump)',short:'ATP'});
+  portal()}},
+/* ---------------- Unit 4 ---------------- */
+{id:'photo',song:'photo',unit:'Unit 4 · Photosynthesis',name:'Chloroplast',sub:'Light reactions and the Calvin cycle',col:0x3ddc84,bg:0x123a1f,deco:[0x1f9d55,0x2fbf5f,0xffd23f],
+ build(){
+  startPad();
+  side('PHOTOSYNTHESIS\n6CO₂ + 6H₂O + light → C₆H₁₂O₆ + 6O₂\nReactants: carbon dioxide and water\nProducts: glucose and oxygen',1,10,4,{fs:25});
+  sortRun('Step only on light that chlorophyll ABSORBS well',[[['RED',1,'',0xff3b3b],['GREEN',0,'Green light is reflected. That is why leaves look green.',0x22e06a]],[['GREEN',0,'Green light is reflected, not absorbed.',0x22e06a],['BLUE',1,'',0x2f6bff]],[['GREEN',0,'Green light is reflected, not absorbed.',0x22e06a],['VIOLET',1,'',0x9b5cff],['GREEN',0,'Green light is reflected, not absorbed.',0x22e06a]]]);
+  qjump(Q.ph_green);
+  side('STAGE 1: LIGHT-DEPENDENT REACTIONS\nWhere: thylakoid membranes\nUse: light, water · Make: ATP, NADPH · Release: O₂',-1,10,3.8,{fs:24,dz:8});
+  let p=add(4.5,4.5,3,{c:0x7aa8ff});tag(p,'WATER SPLITS\ne⁻ + H⁺ + O₂',{h:1.4});
+  padTo('LIGHT PAD','LIGHT energizes the electrons in chlorophyll!',8);
+  side('ELECTRON TRANSPORT\nElectron energy pumps H⁺ into the thylakoid. Collect 4 H⁺.',1,8.5,3,{dz:8});
+  for(let i=0;i<5;i++){p=add(5.5,4.5,3,{dy:-1.4,c:0xff9f1c,mv:{ax:'x',amp:3,spd:1.05,ph:i*1.3}});if(i<4)item('H⁺',0xff4f9a,'h',p.x,cy+1.6,p.z,p)}
+  add(10,5,3,{dy:-1});
+  qjump(Q.ph_split);
+  side('ATP SYNTHASE\nH⁺ flows through, it spins, and ADP + P becomes ATP',-1,8.5,2.8,{dz:10});
+  const r=ring(7,4,0xffd23f,.55);
+  const cyl=mesh(new THREE.CylinderGeometry(2.4,2.4,16,18),0xff4f9a,0,cy-2,r.ccz);const hd=mesh(new THREE.SphereGeometry(4,18,12),0xff7ab5,0,cy+8,r.ccz);deco.push({m:hd,spin:1});
+  add(10,6,2);
+  qjump(Q.ph_atp);
+  gate([Q.ph_eq,Q.ph_col,Q.ph_pur,Q.ph_ld],{key:'h',n:4,name:'H⁺ ions from the electron transport chain',short:'H⁺'});
+  add(12,6,0);
+  side('STAGE 2: CALVIN CYCLE (light-independent)\nWhere: stroma\nUse: CO₂, ATP, NADPH · Make: sugar',1,10,3.6,{fs:24});
+  {const R=11,ccz=cz-3-2.5-R;
+   for(let k=0;k<8;k++){const a=Math.PI/2+k*Math.PI/4,x=Math.cos(a)*R,z=ccz+Math.sin(a)*R;plat(x,cy,z,5,5,k%2?0x2fbf5f:0x6fe39a);if(k%4!==0)item('CO₂',0x3ad6ff,'co2',x,cy+1.6,z)}
+   plat(0,cy,ccz,8,8,0xffd23f);
+   sign('CALVIN CYCLE\n6 CO₂ in → 1 glucose out\npowered by ATP and NADPH',0,cy+5.5,ccz,8,3.2,Object.assign({ry:0},PADSIGN));
+   cz=ccz-R-2.5}
+  add(10,6,3);
+  qjump(Q.ph_str);
+  gate([Q.ph_li,Q.ph_nadph,Q.ph_form,Q.ph_w,Q.ph_watp],{key:'co2',n:6,name:'CO₂ from the Calvin cycle ring',short:'CO₂'});
+  portal()}},
+/* ---------------- Practice final ---------------- */
+{id:'fin1',song:'final',unit:'Practice final exam',name:'Final: Salt Marsh',sub:'Scenario 1 · questions 1 to 13',col:0x3ad6c0,bg:0x154a4a,deco:[0x1f7a6a,0x3ad6c0,0xffd23f],
+ build(){
+  startPad();
+  side('PRACTICE FINAL · SCENARIO 1\nCoastal wetland restoration\nEach question opens to read first. Then jump on your answer.',1,9.5,3.8,{});
+  gate([Q.F2,Q.F4]);
+  add(12,6,0);
+  finalTower([Q.F1,Q.F3,Q.F5,Q.F6,Q.F7,Q.F8,Q.F9,Q.F10,Q.F11,Q.F12,Q.F13]);
+  side('FREE RESPONSE 1\nKeystone predators in a kelp forest',-1,8,2.6,{});
+  gate([Q.FR1a,Q.FR1b,Q.FR1c,Q.FR1d]);
+  portal()}},
+{id:'fin2',song:'final',unit:'Practice final exam',name:'Final: Desert Night',sub:'Scenario 2 · questions 14 to 18',col:0xffb347,bg:0x3a2440,deco:[0x7a4a3a,0xffb347,0xffd23f],
+ build(){
+  startPad();
+  side('PRACTICE FINAL · SCENARIO 2\nDesert kangaroo rats and water balance',1,9,3,{dz:-2,x:16});
+  finalTower([Q.F14,Q.F15,Q.F16,Q.F17,Q.F18]);
+  side('FREE RESPONSE 2\nElodea cells, feedback loops and enzymes',-1,8.5,2.6,{});
+  gate([Q.tr_welo,Q.tr_wsel,Q.FR2c,Q.FR2d,Q.FR2e]);
+  portal()}},
+{id:'fin3',song:'final',unit:'Practice final exam',name:'Final: Lichen Ridge',sub:'Scenario 3 · questions 19 to 30',col:0x9fdcff,bg:0x24405f,deco:[0x4a6a8f,0xffffff,0x9fdcff],
+ build(){
+  startPad();
+  side('PRACTICE FINAL · SCENARIO 3\nLichens in mountain ecosystems',1,9,3,{dz:-2,x:16});
+  finalTower([Q.F19,Q.F20,Q.F21,Q.F22,Q.F23,Q.F24,Q.F25,Q.F26,Q.F27,Q.F28,Q.F29,Q.F30]);
+  side('FREE RESPONSE 3\nModeling photosynthesis and analyzing data',-1,8.5,2.6,{});
+  gate([Q.FR3a,Q.FR3b]);
+  portal();
+  const tr=mesh(new THREE.IcosahedronGeometry(1.6,0),0xffd23f,0,cy+3.6,cz+5);deco.push({m:tr,spin:1.5})}},
+];
+init();
+
+</script>
+</body>
+</html>
